@@ -6,20 +6,35 @@ Ask questions about industrial documents **and** machine data, and get answers t
 - **Machine data**: sensor readings and failures, from the AI4I 2020 dataset. Each answer shows the SQL it ran.
 - When the evidence is too thin, it says so instead of guessing.
 
-## Status
+## Example questions
 
-Early development. The design, the modules and the roadmap are in [docs/design.md](docs/design.md).
-Each feature ships as one pull request with its own tests. Only merged features are described as working.
+- *"What does NIST SP 800-82 recommend for remote access to an OT network?"* is answered from the documents, with page and section citations.
+- *"Which failure type is most common on type-L machines, and at what tool wear?"* is answered from the sensor data, with the SQL that was run.
+- *"Machines with high torque fail more often. What do the handbooks say causes that?"* is answered from both, with the data result and the document citations.
 
-| Feature | State |
-|---|---|
-| F1 · Find the documents | in progress |
-| F2 · Fetch the corpus from a license manifest | planned |
-| F3 · Read PDF pages | planned |
-| F4 · Detect sections | planned |
-| F5 · Section-aware chunks | planned |
-| F6 · Machine data behind a read-only SQL tool | planned |
-| F7 · BM25 keyword search | planned |
+## Design
+
+- **Structure is kept.** Technical PDFs are parsed with their pages, numbered sections and tables, so a citation points to a page and a section, not just to a file.
+- **Two kinds of evidence.** An agent sends each question to document retrieval, to a read-only SQL tool over the sensor data, or to both.
+- **Measured, not claimed.** A golden question set scores retrieval recall@k, citation accuracy, faithfulness and SQL correctness, and CI fails when a change makes those scores worse.
+- **No framework at the core.** Chunking, retrieval and the agent loop are written directly, so every step can be tested on its own.
+- **Swappable providers.** The LLM sits behind one interface, and a fake provider runs in tests and CI so they never call a paid API. Embeddings come from an open model.
+
+The architecture and the responsibility of each module are described in [docs/design.md](docs/design.md).
+
+## Stack
+
+Python 3.12 and FastAPI, Qdrant for vectors and BM25 for keywords, SQLite for the machine data, and sentence-transformers for embeddings.
+
+## Data
+
+Only documents that allow redistribution or are in the public domain:
+
+- NIST SP 800-82r3, Guide to Operational Technology Security.
+- The DOE Fundamentals Handbooks: Mechanical Science, and Instrumentation and Control.
+- The AI4I 2020 Predictive Maintenance Dataset (UCI).
+
+The license of each source is recorded in the source manifest. Raw files are downloaded, never committed.
 
 ## License
 
