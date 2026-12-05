@@ -12,6 +12,29 @@ Ask questions about industrial documents **and** machine data, and get answers t
 - *"Which failure type is most common on type-L machines, and at what tool wear?"* is answered from the sensor data, with the SQL that was run.
 - *"Machines with high torque fail more often. What do the handbooks say causes that?"* is answered from both, with the data result and the document citations.
 
+## Quick start
+
+Requires Python 3.12 or newer.
+
+```
+python -m venv .venv
+.venv/Scripts/activate          # Linux and macOS: source .venv/bin/activate
+pip install -e ".[dev]"
+pytest
+```
+
+List the documents the assistant can read (PDF, TXT and DOCX by default, recursively, hidden files skipped):
+
+```
+$ ieka discover data/raw
+NIST.SP.800-82r3.pdf    8.5 MB
+1 file
+
+$ ieka discover data/raw --ext txt --ext docx
+```
+
+A missing folder is an error with exit code 1, and the message goes to stderr.
+
 ## Design
 
 - **Structure is kept.** Technical PDFs are parsed with their pages, numbered sections and tables, so a citation points to a page and a section, not just to a file.
