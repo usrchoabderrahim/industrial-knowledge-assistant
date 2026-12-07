@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ieka.ingestion.discover import discover_files
+from ieka.ingestion.fetch import FetchError, fetch_source
+from ieka.ingestion.manifest import load_manifest
 
 
 def human_size(size_bytes: int) -> str:
@@ -29,6 +31,30 @@ def run_discover(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_fetch(args: argparse.Namespace) -> int:
+    sources = load_manifest(args.manifest)
+    width = max(len(source.filename) for source in sources)
+    downloaded = failed = 0
+    # One broken link must not stop the other downloads: report it and carry on.
+    for source in sources:
+        try:
+            was_downloaded = fetch_source(source, args.dest)
+        except FetchError as error:
+            print(f"ieka: error: {error}", file=sys.stderr)
+            failed += 1
+            continue
+        downloaded += was_downloaded
+        status = "downloaded" if was_downloaded else "up to date"
+        size = human_size((args.dest / source.filename).stat().st_size)
+        print(f"{source.filename:<{width}}  {status:<10}  {size:>9}")
+    up_to_date = len(sources) - downloaded - failed
+    print(
+        f"{len(sources)} source{'' if len(sources) == 1 else 's'}: "
+        f"{downloaded} downloaded, {up_to_date} up to date, {failed} failed"
+    )
+    return 1 if failed else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ieka", description="Industrial Knowledge Assistant")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -42,6 +68,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="extension to include, repeatable (default: pdf, txt, docx)",
     )
     discover.set_defaults(handler=run_discover)
+
+    fetch = commands.add_parser("fetch", help="download the corpus and verify every file")
+    fetch.add_argument(
+        "--manifest",
+        type=Path,
+        default=Path("data/manifest.toml"),
+        help="list of sources (default: %(default)s)",
+    )
+    fetch.add_argument(
+        "--dest",
+        type=Path,
+        default=Path("data/raw"),
+        help="folder to download into (default: %(default)s)",
+    )
+    fetch.set_defaults(handler=run_fetch)
     return parser
 
 
@@ -49,7 +90,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
-    except (FileNotFoundError, NotADirectoryError, ValueError) as error:
+    except (OSError, ValueError) as error:
         print(f"ieka: error: {error}", file=sys.stderr)
         return 1
 
