@@ -1,0 +1,47 @@
+# The corpus. `ieka fetch` downloads each source into data/raw/ and keeps it only if its
+# SHA-256 matches. The files themselves are never committed.
+#
+# If a publisher replaces a file, the checksum fails on purpose: read the new version, then
+# update the entry in its own commit.
+
+[[source]]
+filename = "NIST.SP.800-82r3.pdf"
+url = "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-82r3.pdf"
+sha256 = "608f554514d381853e24e0b33123b7080fbd757826f460032690aade63394616"
+license = "Not subject to copyright in the United States; attribution appreciated by NIST"
+source_page = "https://csrc.nist.gov/pubs/sp/800/82/r3/final"
+
+[[source]]
+filename = "DOE-HDBK-1013-92-VOL1.pdf"
+url = "https://www.energy.gov/sites/default/files/2026-04/DOE-HDBK-1013-92-VOL1.pdf"
+sha256 = "da491ea2d042a857b146e5ae0531b81a7833d9cae1080ca24630a50d5f6fcd32"
+license = "Distribution Statement A: approved for public release, distribution unlimited"
+source_page = "https://www.energy.gov/ehss/articles/doe-hdbk-10131-92"
+
+[[source]]
+filename = "DOE-HDBK-1013-92-VOL2.pdf"
+url = "https://www.energy.gov/sites/default/files/2026-04/DOE-HDBK-1013-92-VOL2.pdf"
+sha256 = "def9cbd98d40f56dd78c508ae4564ce2afabfe6c1ab8d74c458353009f3083a6"
+license = "Distribution Statement A: approved for public release, distribution unlimited"
+source_page = "https://www.energy.gov/ehss/articles/doe-hdbk-10132-92"
+
+[[source]]
+filename = "DOE-HDBK-1018-93-VOL1.pdf"
+url = "https://www.energy.gov/sites/default/files/2026-04/DOE-HDBK-1018-93_VOL1.pdf"
+sha256 = "c1e37601164acf95cbaecad93b1db9841ad8d7670bf30a4fdd6ff0a87c6a0070"
+license = "Distribution Statement A: approved for public release, distribution unlimited"
+source_page = "https://www.energy.gov/ehss/articles/doe-hdbk-10181-93"
+
+[[source]]
+filename = "DOE-HDBK-1018-93-VOL2.pdf"
+url = "https://www.energy.gov/sites/default/files/2026-04/DOE-HDBK-1018-93_VOL2.pdf"
+sha256 = "f569f8de24e0c9b23fa8f5c965c3d0740daa5e41db0f029ad8e3893d3fd9e2fd"
+license = "Distribution Statement A: approved for public release, distribution unlimited"
+source_page = "https://www.energy.gov/ehss/articles/doe-hdbk-10182-93"
+
+[[source]]
+filename = "ai4i2020.zip"
+url = "https://archive.ics.uci.edu/static/public/601/ai4i+2020+predictive+maintenance+dataset.zip"
+sha256 = "f601f14294bcf190f9d720676b7f0aea46a26cde9ab8ebc7b4f8174d9d26b252"
+license = "CC BY 4.0, AI4I 2020 Predictive Maintenance Dataset, UCI, doi:10.24432/C5HS5C"
+source_page = "https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset"

@@ -1,3 +1,6 @@
+import hashlib
+import io
+
 import pytest
 
 from ieka.cli import human_size, main
@@ -58,3 +61,59 @@ def test_unknown_command_is_a_usage_error(capsys):
 )
 def test_human_size(size, expected):
     assert human_size(size) == expected
+
+
+def write_manifest(folder, content: bytes, filename: str = "manual.pdf") -> str:
+    path = folder / "manifest.toml"
+    path.write_text(
+        "[[source]]\n"
+        f"filename = '{filename}'\n"
+        "url = 'https://example.org/manual.pdf'\n"
+        f"sha256 = '{hashlib.sha256(content).hexdigest()}'\n"
+        "license = 'Public domain'\n"
+        "source_page = 'https://example.org/manual'\n",
+        encoding="utf-8",
+    )
+    return str(path)
+
+
+def serve(monkeypatch, content: bytes) -> None:
+    monkeypatch.setattr("ieka.ingestion.fetch.open_url", lambda url: io.BytesIO(content))
+
+
+def test_fetch_downloads_then_reports_up_to_date(tmp_path, capsys, monkeypatch):
+    manifest = write_manifest(tmp_path, b"x" * 2048)
+    serve(monkeypatch, b"x" * 2048)
+    command = ["fetch", "--manifest", manifest, "--dest", str(tmp_path / "raw")]
+
+    assert main(command) == 0
+    out, err = capsys.readouterr()
+    assert out.splitlines()[0].split() == ["manual.pdf", "downloaded", "2.0", "KB"]
+    assert out.splitlines()[-1] == "1 source: 1 downloaded, 0 up to date, 0 failed"
+    assert err == ""
+
+    assert main(command) == 0
+    out, _ = capsys.readouterr()
+    assert out.splitlines()[-1] == "1 source: 0 downloaded, 1 up to date, 0 failed"
+
+
+def test_fetch_failure_goes_to_stderr_and_exits_1(tmp_path, capsys, monkeypatch):
+    manifest = write_manifest(tmp_path, b"expected")
+    serve(monkeypatch, b"something else")
+
+    assert main(["fetch", "--manifest", manifest, "--dest", str(tmp_path / "raw")]) == 1
+
+    out, err = capsys.readouterr()
+    assert out.splitlines()[-1] == "1 source: 0 downloaded, 0 up to date, 1 failed"
+    assert "manual.pdf" in err
+    assert "checksum" in err
+
+
+def test_fetch_with_a_bad_manifest_fails_cleanly(tmp_path, capsys):
+    manifest = write_manifest(tmp_path, b"x", filename="../escape.pdf")
+
+    assert main(["fetch", "--manifest", manifest, "--dest", str(tmp_path / "raw")]) == 1
+
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert "filename" in err

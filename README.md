@@ -23,12 +23,26 @@ pip install -e ".[dev]"
 pytest
 ```
 
+Download the corpus (about 19 MB) from the sources in [data/manifest.toml](data/manifest.toml):
+
+```
+$ ieka fetch
+NIST.SP.800-82r3.pdf       downloaded     8.6 MB
+...
+ai4i2020.zip               downloaded   522.2 KB
+6 sources: 6 downloaded, 0 up to date, 0 failed
+```
+
+Every file is checked against the SHA-256 in the manifest, and it only gets its final name once it is complete and verified. Running the command again downloads nothing. A failed source is reported on stderr, the others are still fetched, and the exit code is 1. Run it from the repository root, or pass `--manifest` and `--dest`.
+
 List the documents the assistant can read (PDF, TXT and DOCX by default, recursively, hidden files skipped):
 
 ```
 $ ieka discover data/raw
-NIST.SP.800-82r3.pdf    8.5 MB
-1 file
+DOE-HDBK-1013-92-VOL1.pdf     1.4 MB
+...
+NIST.SP.800-82r3.pdf          8.6 MB
+5 files
 
 $ ieka discover data/raw --ext txt --ext docx
 ```
@@ -57,7 +71,7 @@ Only documents that allow redistribution or are in the public domain:
 - The DOE Fundamentals Handbooks: Mechanical Science, and Instrumentation and Control.
 - The AI4I 2020 Predictive Maintenance Dataset (UCI).
 
-The license of each source is recorded in the source manifest. Raw files are downloaded, never committed.
+The license of each source is recorded in [data/manifest.toml](data/manifest.toml). Raw files are downloaded, never committed.
 
 ## License
 
