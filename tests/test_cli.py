@@ -1,5 +1,6 @@
 import hashlib
 import io
+import zipfile
 
 import pytest
 
@@ -209,3 +210,56 @@ def test_chunks_refuses_an_overlap_as_long_as_a_chunk(make_pdf, capsys):
     assert main(["chunks", str(path), "--max-words", "5", "--overlap", "5"]) == 1
 
     assert "max_words" in capsys.readouterr().err
+
+
+def write_ai4i_zip(folder):
+    header = (
+        "UDI,Product ID,Type,Air temperature [K],Process temperature [K],"
+        "Rotational speed [rpm],Torque [Nm],Tool wear [min],Machine failure,TWF,HDF,PWF,OSF,RNF"
+    )
+    rows = [
+        "1,M14860,M,298.1,308.6,1551,42.8,0,0,0,0,0,0,0",
+        "2,L47181,L,298.2,308.7,1408,46.3,3,1,1,0,0,0,0",
+    ]
+    path = folder / "ai4i2020.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("ai4i2020.csv", "﻿" + "\r\n".join([header, *rows]) + "\r\n")
+    return path
+
+
+def test_load_machines_then_sql_prints_a_table(tmp_path, capsys):
+    db = str(tmp_path / "machines.db")
+    assert main(["load-machines", "--zip", str(write_ai4i_zip(tmp_path)), "--db", db]) == 0
+    assert capsys.readouterr().out == f"2 readings loaded into {db}\n"
+
+    query = "SELECT type, tool_wear_min FROM readings WHERE machine_failure = 1"
+    assert main(["sql", query, "--db", db]) == 0
+
+    assert capsys.readouterr().out.splitlines() == [
+        "type  tool_wear_min",
+        "----  -------------",
+        "L     3",
+        "1 row",
+    ]
+
+
+def test_sql_says_when_rows_were_cut(tmp_path, capsys):
+    db = str(tmp_path / "machines.db")
+    main(["load-machines", "--zip", str(write_ai4i_zip(tmp_path)), "--db", db])
+    capsys.readouterr()
+
+    assert main(["sql", "SELECT udi FROM readings", "--db", db, "--max-rows", "1"]) == 0
+
+    assert capsys.readouterr().out.splitlines()[-1] == "1 row, stopped at the limit of 1"
+
+
+def test_sql_refuses_a_write_on_stderr(tmp_path, capsys):
+    db = str(tmp_path / "machines.db")
+    main(["load-machines", "--zip", str(write_ai4i_zip(tmp_path)), "--db", db])
+    capsys.readouterr()
+
+    assert main(["sql", "DELETE FROM readings", "--db", db]) == 1
+
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err == "ieka: refused: not authorized\n"

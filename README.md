@@ -94,6 +94,26 @@ chunks over two or more pages: 332
 
 A chunk never spans two sections, keeps the first and last page it comes from, and leaves out running headers, footers and tables of contents. Chunks are up to 200 words, end at a sentence when they can, and repeat 40 words of the previous chunk (`--max-words`, `--overlap`). A chunk's id is a hash of its document, section and text, so it stays the same from one run to the next. Without `--stats`, every chunk is listed with its id, pages and first words.
 
+Load the machine data into SQLite, then query it:
+
+```
+$ ieka load-machines
+10000 readings loaded into data/machines.db
+
+$ ieka sql "SELECT type, COUNT(*) AS machines, SUM(machine_failure) AS failures FROM readings GROUP BY type"
+type  machines  failures
+----  --------  --------
+H     1003      21
+L     6000      235
+M     2997      83
+3 rows
+
+$ ieka sql "DROP TABLE readings"
+ieka: refused: not authorized
+```
+
+The table `readings` has one row per reading of the AI4I 2020 dataset, with typed columns named after their units (`torque_nm`, `tool_wear_min`) and the five failure modes spelled out (`tool_wear_failure`, `heat_dissipation_failure`, `power_failure`, `overstrain_failure`, `random_failure`). `ieka sql` only reads, and four separate safeguards enforce it: the file is opened read-only, the connection is set to `query_only`, an authorizer allows nothing but reading tables and calling functions, and a call runs a single statement. At most 200 rows are returned (`--max-rows`), and a query is stopped after 2 seconds.
+
 ## Design
 
 - **Structure is kept.** Technical PDFs are parsed with their pages, numbered sections and tables, so a citation points to a page and a section, not just to a file.

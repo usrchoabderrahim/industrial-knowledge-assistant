@@ -13,6 +13,10 @@ from ieka.ingestion.fetch import FetchError, fetch_source
 from ieka.ingestion.manifest import load_manifest
 from ieka.ingestion.pdf import read_outline, read_page, read_pages
 from ieka.ingestion.sections import choose_sections, find_sections
+from ieka.machine_data.load import load_ai4i
+from ieka.machine_data.sql_tool import MAX_ROWS, SqlError, run_query
+
+DEFAULT_DB = Path("data/machines.db")
 
 
 def human_size(size_bytes: int) -> str:
@@ -99,6 +103,34 @@ def run_chunks(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_load_machines(args: argparse.Namespace) -> int:
+    count = load_ai4i(args.zip, args.db)
+    print(f"{count} readings loaded into {args.db}")
+    return 0
+
+
+def run_sql(args: argparse.Namespace) -> int:
+    try:
+        result = run_query(args.db, args.query, max_rows=args.max_rows)
+    except SqlError as error:
+        print(f"ieka: refused: {error}", file=sys.stderr)
+        return 1
+    cells = [[("NULL" if value is None else str(value)) for value in row] for row in result.rows]
+    widths = [
+        max([len(name)] + [len(row[n]) for row in cells]) for n, name in enumerate(result.columns)
+    ]
+    header = zip(result.columns, widths, strict=True)
+    print("  ".join(name.ljust(width) for name, width in header).rstrip())
+    print("  ".join("-" * width for width in widths))
+    for row in cells:
+        line = zip(row, widths, strict=True)
+        print("  ".join(value.ljust(width) for value, width in line).rstrip())
+    count = len(result.rows)
+    more = f", stopped at the limit of {args.max_rows}" if result.truncated else ""
+    print(f"{count} row{'' if count == 1 else 's'}{more}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ieka", description="Industrial Knowledge Assistant")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -152,6 +184,28 @@ def build_parser() -> argparse.ArgumentParser:
         help="words repeated between neighbouring chunks (default: %(default)s)",
     )
     chunks.set_defaults(handler=run_chunks)
+
+    load = commands.add_parser("load-machines", help="load the AI4I sensor data into SQLite")
+    load.add_argument(
+        "--zip",
+        type=Path,
+        default=Path("data/raw/ai4i2020.zip"),
+        help="the dataset as downloaded (default: %(default)s)",
+    )
+    load.add_argument(
+        "--db", type=Path, default=DEFAULT_DB, help="database to create (default: %(default)s)"
+    )
+    load.set_defaults(handler=run_load_machines)
+
+    sql = commands.add_parser("sql", help="run one read-only SQL query on the machine data")
+    sql.add_argument(
+        "query", help='for example "SELECT type, COUNT(*) FROM readings GROUP BY type"'
+    )
+    sql.add_argument("--db", type=Path, default=DEFAULT_DB, help="default: %(default)s")
+    sql.add_argument(
+        "--max-rows", type=int, default=MAX_ROWS, help="rows shown at most (default: %(default)s)"
+    )
+    sql.set_defaults(handler=run_sql)
     return parser
 
 
