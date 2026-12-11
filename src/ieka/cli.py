@@ -10,6 +10,7 @@ from ieka.ingestion.discover import discover_files
 from ieka.ingestion.fetch import FetchError, fetch_source
 from ieka.ingestion.manifest import load_manifest
 from ieka.ingestion.pdf import read_page
+from ieka.ingestion.sections import find_sections
 
 
 def human_size(size_bytes: int) -> str:
@@ -65,6 +66,17 @@ def run_show(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_sections(args: argparse.Namespace) -> int:
+    sections, origin = find_sections(args.file)
+    width = len(str(max((section.page for section in sections), default=0)))
+    for section in sections:
+        indent = "  " * (section.level - 1)
+        print(f"p. {section.page:>{width}}  {indent}{section.title}")
+    source = "the PDF outline" if origin == "outline" else "headings detected in the text"
+    print(f"{len(sections)} section{'' if len(sections) == 1 else 's'}, from {source}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ieka", description="Industrial Knowledge Assistant")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -100,6 +112,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--page", type=int, required=True, help="1-based, as a PDF viewer counts pages"
     )
     show.set_defaults(handler=run_show)
+
+    sections = commands.add_parser("sections", help="print the outline of a PDF")
+    sections.add_argument("file", type=Path, help="the PDF to read")
+    sections.set_defaults(handler=run_sections)
     return parser
 
 

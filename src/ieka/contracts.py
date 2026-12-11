@@ -38,3 +38,16 @@ class Page:
     page 30 of NIST SP 800-82r3 is printed "13". Every citation uses this number."""
     text: str
     """Extracted text, one line per line of the page, without trailing spaces."""
+
+
+@dataclass(frozen=True)
+class Section:
+    """Where a heading starts. A section runs until the next one starts."""
+
+    title: str
+    level: int
+    """1 for a top-level heading, 2 below it, and so on."""
+    page: int
+    """1-based, as in `Page.number`."""
+    line: int
+    """0-based index into `page.text.splitlines()` of the heading's first line."""

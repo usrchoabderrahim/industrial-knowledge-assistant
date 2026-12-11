@@ -40,7 +40,9 @@ def write_pdf(path: Path, pages: Sequence[Sequence[str]], outline: Outline = ())
 
     parents: dict[int, object] = {}
     for title, page_number, level in outline:
-        item = writer.add_outline_item(title, page_number - 1, parent=parents.get(level - 1))
+        item = writer.add_outline_item(
+            title=title, page_number=page_number - 1, parent=parents.get(level - 1)
+        )
         parents[level] = item
     with path.open("wb") as file:
         writer.write(file)
