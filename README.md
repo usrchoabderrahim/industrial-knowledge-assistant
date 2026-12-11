@@ -63,6 +63,26 @@ Figure 2 shows the components and general configuration of a SCADA system. ...
 
 Pages are counted from 1 in file order, the way a PDF viewer counts them, and every citation uses that number. It is not the number printed on the page: page 30 above is printed "13".
 
+Print the outline of a PDF, with the page where each section starts:
+
+```
+$ ieka sections data/raw/NIST.SP.800-82r3.pdf
+p.  18  Executive Summary
+p.  23  1. Introduction
+p.  23    1.1. Purpose and Scope
+...
+277 sections, from the PDF outline
+
+$ ieka sections data/raw/DOE-HDBK-1018-93-VOL1.pdf
+...
+p.  95  CENTRIFUGAL PUMPS
+p. 105  CENTRIFUGAL PUMP OPERATION
+p. 112  POSITIVE DISPLACEMENT PUMPS
+18 sections, from headings detected in the text
+```
+
+The PDF's own outline (its bookmarks) is used when it has one. Otherwise headings are detected in the text: numbered headings ("2.3.1. SCADA Systems") or headings in capitals, after removing running headers, footers and tables of contents. On NIST SP 800-82r3, scored against its outline, the detector finds 82% of the headings with 99% precision (`python scripts/evaluate_sections.py data/raw/NIST.SP.800-82r3.pdf`).
+
 ## Design
 
 - **Structure is kept.** Technical PDFs are parsed with their pages, numbered sections and tables, so a citation points to a page and a section, not just to a file.

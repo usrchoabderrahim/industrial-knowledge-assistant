@@ -39,6 +39,30 @@ def read_pages(path: Path) -> list[Page]:
     return [extract(reader, number, path) for number in range(1, len(reader.pages) + 1)]
 
 
+def read_outline(path: Path) -> list[tuple[str, int, int]]:
+    """The PDF's bookmarks as (title, level, 1-based page), in order. [] if it has none.
+
+    A bookmark that points nowhere (an external link, a broken destination) is skipped.
+    """
+    reader = open_pdf(path)
+    entries: list[tuple[str, int, int]] = []
+
+    def walk(items: list, level: int) -> None:
+        for item in items:
+            if isinstance(item, list):
+                walk(item, level + 1)
+                continue
+            index = reader.get_destination_page_number(item)
+            if index is not None and index >= 0:
+                entries.append((" ".join(str(item.title).split()), level, index + 1))
+
+    try:
+        walk(reader.outline, 1)
+    except PyPdfError as error:
+        raise ValueError(f"{path}: unreadable outline ({error})") from error
+    return entries
+
+
 def extract(reader: PdfReader, number: int, path: Path) -> Page:
     try:
         text = reader.pages[number - 1].extract_text() or ""

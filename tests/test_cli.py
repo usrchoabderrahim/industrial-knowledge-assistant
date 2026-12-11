@@ -150,3 +150,29 @@ def test_show_a_page_out_of_range_fails_on_stderr(make_pdf, capsys):
     out, err = capsys.readouterr()
     assert out == ""
     assert "page 5 does not exist, it has 1" in err
+
+
+def test_sections_prints_the_outline_indented_by_level(make_pdf, capsys):
+    path = make_pdf(
+        [["x"]] * 12,
+        outline=[("1. Introduction", 1, 1), ("1.1. Scope", 2, 2), ("2. Pumps", 12, 1)],
+    )
+
+    assert main(["sections", str(path)]) == 0
+
+    assert capsys.readouterr().out.splitlines() == [
+        "p.  1  1. Introduction",
+        "p.  2    1.1. Scope",
+        "p. 12  2. Pumps",
+        "3 sections, from the PDF outline",
+    ]
+
+
+def test_sections_says_when_headings_come_from_the_text(make_pdf, capsys):
+    path = make_pdf([["THERMOCOUPLES", "Two metals joined at one end."]])
+
+    assert main(["sections", str(path)]) == 0
+
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        "1 section, from headings detected in the text"
+    )
