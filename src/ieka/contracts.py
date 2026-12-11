@@ -68,3 +68,14 @@ class Chunk:
     page_end: int
     """Equal to page_start unless the passage runs onto the next pages."""
     text: str
+
+
+@dataclass(frozen=True)
+class SqlResult:
+    """What a read-only query returned, with the query itself: an answer shows the SQL it ran."""
+
+    sql: str
+    columns: tuple[str, ...]
+    rows: tuple[tuple[object, ...], ...]
+    truncated: bool
+    """True if the query had more rows than the limit, and only the first ones are here."""

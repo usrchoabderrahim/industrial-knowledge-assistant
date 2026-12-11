@@ -16,6 +16,9 @@ dist/
 # Raw corpus: downloaded by `ieka fetch`, never committed
 data/raw/
 
+# Built from the corpus by `ieka load-machines`
+data/*.db
+
 # Editors and OS
 .vscode/
 .idea/
