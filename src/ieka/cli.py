@@ -1,6 +1,7 @@
 """Command line entry point: `ieka <command>`. The only layer that prints."""
 
 import argparse
+import io
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 from ieka.ingestion.discover import discover_files
 from ieka.ingestion.fetch import FetchError, fetch_source
 from ieka.ingestion.manifest import load_manifest
+from ieka.ingestion.pdf import read_page
 
 
 def human_size(size_bytes: int) -> str:
@@ -55,6 +57,14 @@ def run_fetch(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def run_show(args: argparse.Namespace) -> int:
+    page, count = read_page(args.file, args.page)
+    print(f"{args.file.name}, page {page.number} of {count}")
+    print()
+    print(page.text if page.text else "(no text on this page)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ieka", description="Industrial Knowledge Assistant")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -83,10 +93,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="folder to download into (default: %(default)s)",
     )
     fetch.set_defaults(handler=run_fetch)
+
+    show = commands.add_parser("show", help="print the text of one page of a PDF")
+    show.add_argument("file", type=Path, help="the PDF to read")
+    show.add_argument(
+        "--page", type=int, required=True, help="1-based, as a PDF viewer counts pages"
+    )
+    show.set_defaults(handler=run_show)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    # Document text holds characters a Windows console (cp1252) cannot encode, such as the
+    # U+FFFD that pypdf emits for unmapped glyphs. Print a "?" instead of crashing.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args)

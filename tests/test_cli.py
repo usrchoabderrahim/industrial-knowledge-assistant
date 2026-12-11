@@ -117,3 +117,36 @@ def test_fetch_with_a_bad_manifest_fails_cleanly(tmp_path, capsys):
     out, err = capsys.readouterr()
     assert out == ""
     assert "filename" in err
+
+
+def test_show_prints_one_page_with_its_position(make_pdf, capsys):
+    path = make_pdf([["Cover"], ["2.1. Evolution of OT", "Text of the section."]])
+
+    assert main(["show", str(path), "--page", "2"]) == 0
+
+    out, err = capsys.readouterr()
+    assert out.splitlines() == [
+        "doc.pdf, page 2 of 2",
+        "",
+        "2.1. Evolution of OT",
+        "Text of the section.",
+    ]
+    assert err == ""
+
+
+def test_show_says_so_when_a_page_has_no_text(make_pdf, capsys):
+    path = make_pdf([[]])
+
+    assert main(["show", str(path), "--page", "1"]) == 0
+
+    assert capsys.readouterr().out.splitlines()[-1] == "(no text on this page)"
+
+
+def test_show_a_page_out_of_range_fails_on_stderr(make_pdf, capsys):
+    path = make_pdf([["only page"]])
+
+    assert main(["show", str(path), "--page", "5"]) == 1
+
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert "page 5 does not exist, it has 1" in err
