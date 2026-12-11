@@ -42,8 +42,13 @@ MAX_TITLE_WORDS = 12
 
 def find_sections(path: Path) -> tuple[list[Section], str]:
     """The sections of a PDF, and where they came from: "outline" or "text"."""
-    pages = read_pages(path)
-    outline = read_outline(path)
+    return choose_sections(read_pages(path), read_outline(path))
+
+
+def choose_sections(
+    pages: Sequence[Page], outline: Sequence[tuple[str, int, int]]
+) -> tuple[list[Section], str]:
+    """The outline if it has enough entries, else headings detected in `pages`."""
     if len(outline) >= MIN_OUTLINE_ENTRIES:
         return from_outline(outline, pages), "outline"
     return detect_sections(pages), "text"
