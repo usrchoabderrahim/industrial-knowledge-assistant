@@ -51,3 +51,20 @@ class Section:
     """1-based, as in `Page.number`."""
     line: int
     """0-based index into `page.text.splitlines()` of the heading's first line."""
+
+
+@dataclass(frozen=True)
+class Chunk:
+    """A passage small enough to retrieve and cite. It never spans two sections."""
+
+    id: str
+    """Derived from the document, the section and the text: the same input always gives
+    the same id, so an index can tell what changed between two runs."""
+    document: str
+    """The file name, as cited."""
+    section: str
+    """Title of the section it comes from, "" for text before the first heading."""
+    page_start: int
+    page_end: int
+    """Equal to page_start unless the passage runs onto the next pages."""
+    text: str

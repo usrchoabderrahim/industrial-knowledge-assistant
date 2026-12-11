@@ -176,3 +176,36 @@ def test_sections_says_when_headings_come_from_the_text(make_pdf, capsys):
     assert capsys.readouterr().out.splitlines()[-1] == (
         "1 section, from headings detected in the text"
     )
+
+
+def test_chunks_lists_each_chunk_with_its_pages(make_pdf, capsys):
+    path = make_pdf([["PUMPS", "Pumps move fluid."], ["VALVES", "Valves stop it."], ["Fans too."]])
+
+    assert main(["chunks", str(path)]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split("  ", 1)[1].strip() for line in lines[:2]] == [
+        "p. 1        PUMPS Pumps move fluid.",
+        "p. 2-3      VALVES Valves stop it. Fans too.",
+    ]
+    assert lines[-1] == "2 chunks in 2 sections"
+
+
+def test_chunks_stats_prints_sizes_only(make_pdf, capsys):
+    path = make_pdf([["PUMPS", "one two three four five six seven eight nine ten."]])
+
+    assert main(["chunks", str(path), "--stats", "--max-words", "6", "--overlap", "2"]) == 0
+
+    assert capsys.readouterr().out.splitlines() == [
+        "3 chunks in 1 sections",
+        "words per chunk: min 3, median 6, max 6",
+        "chunks over two or more pages: 0",
+    ]
+
+
+def test_chunks_refuses_an_overlap_as_long_as_a_chunk(make_pdf, capsys):
+    path = make_pdf([["PUMPS", "Text."]])
+
+    assert main(["chunks", str(path), "--max-words", "5", "--overlap", "5"]) == 1
+
+    assert "max_words" in capsys.readouterr().err

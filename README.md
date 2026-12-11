@@ -83,6 +83,17 @@ p. 112  POSITIVE DISPLACEMENT PUMPS
 
 The PDF's own outline (its bookmarks) is used when it has one. Otherwise headings are detected in the text: numbered headings ("2.3.1. SCADA Systems") or headings in capitals, after removing running headers, footers and tables of contents. On NIST SP 800-82r3, scored against its outline, the detector finds 82% of the headings with 99% precision (`python scripts/evaluate_sections.py data/raw/NIST.SP.800-82r3.pdf`).
 
+Cut a PDF into chunks, the passages that search will retrieve and answers will cite:
+
+```
+$ ieka chunks data/raw/NIST.SP.800-82r3.pdf --stats
+708 chunks in 277 sections
+words per chunk: min 12, median 180, max 200
+chunks over two or more pages: 332
+```
+
+A chunk never spans two sections, keeps the first and last page it comes from, and leaves out running headers, footers and tables of contents. Chunks are up to 200 words, end at a sentence when they can, and repeat 40 words of the previous chunk (`--max-words`, `--overlap`). A chunk's id is a hash of its document, section and text, so it stays the same from one run to the next. Without `--stats`, every chunk is listed with its id, pages and first words.
+
 ## Design
 
 - **Structure is kept.** Technical PDFs are parsed with their pages, numbered sections and tables, so a citation points to a page and a section, not just to a file.

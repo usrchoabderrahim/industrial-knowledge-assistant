@@ -5,12 +5,14 @@ import io
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from statistics import median
 
+from ieka.indexing.chunks import MAX_WORDS, OVERLAP_WORDS, chunk_document
 from ieka.ingestion.discover import discover_files
 from ieka.ingestion.fetch import FetchError, fetch_source
 from ieka.ingestion.manifest import load_manifest
-from ieka.ingestion.pdf import read_page
-from ieka.ingestion.sections import find_sections
+from ieka.ingestion.pdf import read_outline, read_page, read_pages
+from ieka.ingestion.sections import choose_sections, find_sections
 
 
 def human_size(size_bytes: int) -> str:
@@ -77,6 +79,26 @@ def run_sections(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_chunks(args: argparse.Namespace) -> int:
+    pages = read_pages(args.file)  # the slow part: read once, used twice
+    sections, _ = choose_sections(pages, read_outline(args.file))
+    chunks = chunk_document(args.file.name, pages, sections, args.max_words, args.overlap)
+    if not args.stats:
+        for chunk in chunks:
+            pages = f"p. {chunk.page_start}" + (
+                f"-{chunk.page_end}" if chunk.page_end != chunk.page_start else ""
+            )
+            preview = chunk.text if len(chunk.text) <= 70 else f"{chunk.text[:67]}..."
+            print(f"{chunk.id}  {pages:<10}  {preview}")
+    sizes = sorted(len(chunk.text.split()) for chunk in chunks)
+    print(f"{len(chunks)} chunk{'' if len(chunks) == 1 else 's'} in {len(sections)} sections")
+    if args.stats and sizes:
+        print(f"words per chunk: min {sizes[0]}, median {median(sizes):g}, max {sizes[-1]}")
+        spanning = sum(chunk.page_end != chunk.page_start for chunk in chunks)
+        print(f"chunks over two or more pages: {spanning}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ieka", description="Industrial Knowledge Assistant")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -116,6 +138,20 @@ def build_parser() -> argparse.ArgumentParser:
     sections = commands.add_parser("sections", help="print the outline of a PDF")
     sections.add_argument("file", type=Path, help="the PDF to read")
     sections.set_defaults(handler=run_sections)
+
+    chunks = commands.add_parser("chunks", help="cut a PDF into section-aware chunks")
+    chunks.add_argument("file", type=Path, help="the PDF to read")
+    chunks.add_argument("--stats", action="store_true", help="only print the size statistics")
+    chunks.add_argument(
+        "--max-words", type=int, default=MAX_WORDS, help="chunk size (default: %(default)s)"
+    )
+    chunks.add_argument(
+        "--overlap",
+        type=int,
+        default=OVERLAP_WORDS,
+        help="words repeated between neighbouring chunks (default: %(default)s)",
+    )
+    chunks.set_defaults(handler=run_chunks)
     return parser
 
 
