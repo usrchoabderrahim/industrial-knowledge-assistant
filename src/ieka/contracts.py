@@ -27,3 +27,14 @@ class CorpusSource:
     license: str
     source_page: str
     """The publisher's page about the document, for a human to check the license."""
+
+
+@dataclass(frozen=True)
+class Page:
+    """The text of one page of a document."""
+
+    number: int
+    """1-based position in the file, the number a PDF viewer shows. Not the printed folio:
+    page 30 of NIST SP 800-82r3 is printed "13". Every citation uses this number."""
+    text: str
+    """Extracted text, one line per line of the page, without trailing spaces."""

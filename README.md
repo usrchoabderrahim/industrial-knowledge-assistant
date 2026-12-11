@@ -49,6 +49,20 @@ $ ieka discover data/raw --ext txt --ext docx
 
 A missing folder is an error with exit code 1, and the message goes to stderr.
 
+Print the text of one page of a PDF:
+
+```
+$ ieka show data/raw/NIST.SP.800-82r3.pdf --page 30
+NIST.SP.800-82r3.pdf, page 30 of 316
+
+NIST SP 800-82r3  Guide to Operational Technology (OT) Security
+September 2023
+13
+Figure 2 shows the components and general configuration of a SCADA system. ...
+```
+
+Pages are counted from 1 in file order, the way a PDF viewer counts them, and every citation uses that number. It is not the number printed on the page: page 30 above is printed "13".
+
 ## Design
 
 - **Structure is kept.** Technical PDFs are parsed with their pages, numbered sections and tables, so a citation points to a page and a section, not just to a file.
