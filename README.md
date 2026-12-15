@@ -94,6 +94,22 @@ chunks over two or more pages: 332
 
 A chunk never spans two sections, keeps the first and last page it comes from, and leaves out running headers, footers and tables of contents. Chunks are up to 200 words, end at a sentence when they can, and repeat 40 words of the previous chunk (`--max-words`, `--overlap`). A chunk's id is a hash of its document, section and text, so it stays the same from one run to the next. Without `--stats`, every chunk is listed with its id, pages and first words.
 
+Cut every PDF of a folder into chunks once, then search them by keywords:
+
+```
+$ ieka index
+1407 chunks from 5 documents written to data\index\chunks.jsonl
+
+$ ieka search "centrifugal pump cavitation" -k 2
+ 1  20.72  DOE-HDBK-1018-93-VOL1.pdf  p. 106  CENTRIFUGAL PUMP OPERATION
+    is called cavitation. Cavitation in a centrifugal pump has a significant effect on pump performance. Cavita...
+ 2  20.40  DOE-HDBK-1018-93-VOL1.pdf  p. 105  CENTRIFUGAL PUMP OPERATION
+    CENTRIFUGAL PUMP OPERATION Improper operation of centrifugal pumps can result in damage to the pump and los...
+2 results
+```
+
+`ieka index` takes about 35 seconds on the whole corpus and writes one JSON line per chunk to `data/index/chunks.jsonl` (gitignored, rebuilt from the corpus). `ieka search` ranks the chunks with BM25, written out in [retrieval/bm25.py](src/ieka/retrieval/bm25.py): a rare word counts for more than a common one, a repeated word helps with diminishing returns, and a long chunk is discounted. The section title is searched too. It reads the index and builds the ranking in memory (0.3 s for 1,407 chunks), and a query then takes under a millisecond. Keywords only: "remote access" does not find a passage that says "connecting from outside the plant", which is what vector search will add.
+
 Load the machine data into SQLite, then query it:
 
 ```

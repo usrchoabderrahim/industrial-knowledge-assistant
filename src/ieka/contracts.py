@@ -79,3 +79,12 @@ class SqlResult:
     rows: tuple[tuple[object, ...], ...]
     truncated: bool
     """True if the query had more rows than the limit, and only the first ones are here."""
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    """A chunk a search found, with the score that ranked it. Scores of different searches
+    are not comparable: only the order inside one result list means something."""
+
+    chunk: Chunk
+    score: float

@@ -19,6 +19,9 @@ data/raw/
 # Built from the corpus by `ieka load-machines`
 data/*.db
 
+# Built from the corpus by `ieka index`
+data/index/
+
 # Editors and OS
 .vscode/
 .idea/
