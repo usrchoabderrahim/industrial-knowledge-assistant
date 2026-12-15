@@ -118,3 +118,32 @@ class VectorStore(Protocol):
     def remove(self, ids: set[str]) -> None: ...
 
     def search(self, vector: Sequence[float], k: int) -> list[SearchHit]: ...
+
+
+class ProviderError(Exception):
+    """The language model could not be reached, or declined to answer."""
+
+
+class LlmProvider(Protocol):
+    """One request to a language model: text in, text out. Swappable, and faked in tests."""
+
+    def complete(self, system: str, user: str) -> str: ...
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """One thing an answer can rest on: a passage of a document, or the result of a query."""
+
+    label: str
+    """"D1", "D2", ... for passages, "S1" for the query result. The answer cites these."""
+    chunk: Chunk | None = None
+    result: SqlResult | None = None
+
+
+@dataclass(frozen=True)
+class Answer:
+    text: str
+    evidence: tuple[Evidence, ...]
+    """Only the evidence the answer cites, and every one of them was really retrieved."""
+    refusal: str | None
+    """None for an answer. Otherwise why there is none: the text then says "not enough evidence"."""
