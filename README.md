@@ -110,6 +110,27 @@ $ ieka search "centrifugal pump cavitation" -k 2
 
 `ieka index` takes about 35 seconds on the whole corpus and writes one JSON line per chunk to `data/index/chunks.jsonl` (gitignored, rebuilt from the corpus). `ieka search` ranks the chunks with BM25, written out in [retrieval/bm25.py](src/ieka/retrieval/bm25.py): a rare word counts for more than a common one, a repeated word helps with diminishing returns, and a long chunk is discounted. The section title is searched too. It reads the index and builds the ranking in memory (0.3 s for 1,407 chunks), and a query then takes under a millisecond. Keywords only: "remote access" does not find a passage that says "connecting from outside the plant", which is what vector search will add.
 
+Search by meaning as well, and fuse the two rankings:
+
+```
+$ pip install -e ".[embed]"      # the real model: sentence-transformers, about 200 MB
+$ ieka embed                     # BGE small, the default embedder
+$ ieka search "remote access" --mode hybrid -k 3
+```
+
+`ieka embed` gives every chunk a vector with [BGE small](https://huggingface.co/BAAI/bge-small-en-v1.5) (384 dimensions, 512-token window, MIT license) and stores it in Qdrant, in `data/index/qdrant`. It only embeds the chunks the store does not hold yet: a chunk id is a hash of its text, so an unchanged chunk keeps its vector, and running the command again embeds nothing:
+
+```
+$ ieka embed --embedder hash
+1407 chunks: 1407 embedded, 0 kept, 0 removed (hash-256, 256 dimensions)
+$ ieka embed --embedder hash
+1407 chunks: 0 embedded, 1407 kept, 0 removed (hash-256, 256 dimensions)
+```
+
+Qdrant runs as a library here, so there is no server to start. In that mode it saves every point to SQLite one by one, which makes the first `ieka embed` slow on a disk that is slow to sync (4 minutes for 1,407 chunks on the author's machine). A Qdrant server, which the Docker day adds, does not have that cost.
+
+`--mode` is `bm25` (the default), `vector` or `hybrid`. Hybrid runs both searches and merges their rankings with Reciprocal Rank Fusion: a chunk scores `1 / (60 + rank)` in each list it appears in, and the scores add up. Only ranks are used, because a BM25 score (about 10) and a cosine similarity (about 0.8) cannot be compared. `--embedder hash` swaps the model for a stand-in that has no notion of meaning: it exists for tests and for trying the commands without the download. The BGE adapter has not been run on the corpus yet, so the measured quality of vector and hybrid search comes with the evals of F10.
+
 Load the machine data into SQLite, then query it:
 
 ```
