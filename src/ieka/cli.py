@@ -8,6 +8,7 @@ from pathlib import Path
 from statistics import median
 
 from ieka.indexing.chunks import MAX_WORDS, OVERLAP_WORDS, chunk_document
+from ieka.indexing.store import DEFAULT_INDEX, build_chunks, read_chunks, write_chunks
 from ieka.ingestion.discover import discover_files
 from ieka.ingestion.fetch import FetchError, fetch_source
 from ieka.ingestion.manifest import load_manifest
@@ -15,6 +16,7 @@ from ieka.ingestion.pdf import read_outline, read_page, read_pages
 from ieka.ingestion.sections import choose_sections, find_sections
 from ieka.machine_data.load import load_ai4i
 from ieka.machine_data.sql_tool import MAX_ROWS, SqlError, run_query
+from ieka.retrieval.bm25 import Bm25Index
 
 DEFAULT_DB = Path("data/machines.db")
 
@@ -131,6 +133,34 @@ def run_sql(args: argparse.Namespace) -> int:
     return 0
 
 
+def pages_label(first: int, last: int) -> str:
+    return f"p. {first}" if first == last else f"p. {first}-{last}"
+
+
+def run_index(args: argparse.Namespace) -> int:
+    chunks = build_chunks(args.root)
+    write_chunks(args.out, chunks)
+    documents = len({chunk.document for chunk in chunks})
+    print(
+        f"{len(chunks)} chunk{'' if len(chunks) == 1 else 's'} from "
+        f"{documents} document{'' if documents == 1 else 's'} written to {args.out}"
+    )
+    return 0
+
+
+def run_search(args: argparse.Namespace) -> int:
+    hits = Bm25Index(read_chunks(args.index)).search(args.query, args.k)
+    for rank, hit in enumerate(hits, 1):
+        chunk = hit.chunk
+        place = pages_label(chunk.page_start, chunk.page_end)
+        section = chunk.section or "(before the first section)"
+        print(f"{rank:>2}  {hit.score:.2f}  {chunk.document}  {place}  {section}")
+        preview = chunk.text if len(chunk.text) <= 110 else f"{chunk.text[:107]}..."
+        print(f"    {preview}")
+    print(f"{len(hits)} result{'' if len(hits) == 1 else 's'}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ieka", description="Industrial Knowledge Assistant")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -206,6 +236,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-rows", type=int, default=MAX_ROWS, help="rows shown at most (default: %(default)s)"
     )
     sql.set_defaults(handler=run_sql)
+
+    index = commands.add_parser("index", help="cut every PDF of a folder into chunks, for search")
+    index.add_argument(
+        "root", type=Path, nargs="?", default=Path("data/raw"), help="default: %(default)s"
+    )
+    index.add_argument(
+        "--out", type=Path, default=DEFAULT_INDEX, help="file to write (default: %(default)s)"
+    )
+    index.set_defaults(handler=run_index)
+
+    search = commands.add_parser("search", help="find the chunks that match some keywords")
+    search.add_argument("query", help='for example "remote access"')
+    search.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="default: %(default)s")
+    search.add_argument("-k", type=int, default=5, help="results shown (default: %(default)s)")
+    search.set_defaults(handler=run_search)
     return parser
 
 

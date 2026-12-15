@@ -263,3 +263,46 @@ def test_sql_refuses_a_write_on_stderr(tmp_path, capsys):
     out, err = capsys.readouterr()
     assert out == ""
     assert err == "ieka: refused: not authorized\n"
+
+
+def test_index_then_search_prints_the_best_chunks_with_page_and_section(tmp_path, make_pdf, capsys):
+    make_pdf([["PUMPS", "Pumps move fluid."], ["VALVES", "Valves stop fluid, seal tight."]])
+    index = str(tmp_path / "out" / "chunks.jsonl")
+
+    assert main(["index", str(tmp_path), "--out", index]) == 0
+    assert capsys.readouterr().out.splitlines() == ["2 chunks from 1 document written to " + index]
+
+    assert main(["search", "valves seal", "--index", index]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].split("  ")[2:] == ["doc.pdf", "p. 2", "VALVES"]
+    assert lines[1] == "    VALVES Valves stop fluid, seal tight."
+    assert lines[-1] == "1 result"
+
+
+def test_search_says_when_nothing_matches(tmp_path, make_pdf, capsys):
+    make_pdf([["PUMPS", "Pumps move fluid."]])
+    index = str(tmp_path / "chunks.jsonl")
+    main(["index", str(tmp_path), "--out", index])
+    capsys.readouterr()
+
+    assert main(["search", "turbine", "--index", index]) == 0
+
+    assert capsys.readouterr().out.splitlines() == ["0 results"]
+
+
+def test_search_without_an_index_says_how_to_build_one(tmp_path, capsys):
+    assert main(["search", "pump", "--index", str(tmp_path / "missing.jsonl")]) == 1
+
+    assert "ieka index" in capsys.readouterr().err
+
+
+def test_search_k_limits_the_results(tmp_path, make_pdf, capsys):
+    make_pdf([["PUMPS", "Pumps move fluid."], ["VALVES", "Pumps and valves."]])
+    index = str(tmp_path / "chunks.jsonl")
+    main(["index", str(tmp_path), "--out", index])
+    capsys.readouterr()
+
+    assert main(["search", "pumps", "-k", "1", "--index", index]) == 0
+
+    assert capsys.readouterr().out.splitlines()[-1] == "1 result"
