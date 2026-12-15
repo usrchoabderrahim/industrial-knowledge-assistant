@@ -59,7 +59,7 @@ contracts ─┬─> ingestion ─> indexing ─> retrieval ─┐
 
 ## Roadmap
 
-Each feature is one pull request with its own tests. The first eight:
+Each feature is one pull request with its own tests. The first nine:
 
 | # | Feature | Visible result |
 |---|---|---|
@@ -71,6 +71,7 @@ Each feature is one pull request with its own tests. The first eight:
 | F6 | Machine data in SQLite, behind a read-only SQL tool | `ieka sql "SELECT ..."`; writes are refused |
 | F7 | BM25 keyword search | `ieka search "remote access"` shows the top chunks, with page and section |
 | F8 | Embeddings, a vector index and hybrid search | `ieka embed`, then `ieka search "remote access" --mode hybrid` fuses keywords and meaning |
+| F9 | The agent: routing, cited answers, refusal | `ieka ask "..."` prints an answer with its sources, or says "not enough evidence" |
 
 ## Corpus
 

@@ -131,6 +131,32 @@ Qdrant runs as a library here, so there is no server to start. In that mode it s
 
 `--mode` is `bm25` (the default), `vector` or `hybrid`. Hybrid runs both searches and merges their rankings with Reciprocal Rank Fusion: a chunk scores `1 / (60 + rank)` in each list it appears in, and the scores add up. Only ranks are used, because a BM25 score (about 10) and a cosine similarity (about 0.8) cannot be compared. `--embedder hash` swaps the model for a stand-in that has no notion of meaning: it exists for tests and for trying the commands without the download. The BGE adapter has not been run on the corpus yet, so the measured quality of vector and hybrid search comes with the evals of F10.
 
+Ask a question. The agent decides whether to search the documents, query the machine data, or both, and answers with its evidence:
+
+```
+$ pip install -e ".[llm]"            # the Anthropic SDK
+$ ieka ask "Which machine type fails most, and what do the documents say about remote access?"
+Failures: H 21 of 1003, L 235 of 6000, M 83 of 2997. Remote access is covered in section 6.2.10.
+
+Sources
+[S1] SQL: SELECT type, COUNT(*) AS machines, SUM(machine_failure) AS failures FROM readings GROUP BY type ORDER BY type
+     type | machines | failures
+     H | 1003 | 21
+     L | 6000 | 235
+     M | 2997 | 83
+[D1] NIST.SP.800-82r3.pdf, p. 139-140, 6.2.10. Remote Access
+```
+
+The output above comes from the real index and database with a scripted model, not a live one (see the pull request for F9). Each step is a few lines you can read in [agent/agent.py](src/ieka/agent/agent.py):
+
+1. **Route.** One model call, which sees only the question and the table schema, decides: documents, a SQL query, or both.
+2. **Fetch.** The documents are searched (`--retrieval bm25|vector|hybrid`, top `-k 5`), and the SQL runs through the read-only tool of F6.
+3. **Refuse.** With no evidence at all, the model is not even asked.
+4. **Answer.** A second call writes the answer from the evidence, wrapped in tags the model is told to treat as data, and names the labels it used.
+5. **Ground.** Code checks the reply. A label that is not in the evidence is dropped, and an answer left with no valid label becomes "Not enough evidence" with the reason.
+
+So a sentence hidden in a document cannot reach the router, cannot make the SQL tool write, and cannot invent a source. The default model is `claude-opus-5-5` (`--model`), reached with your Anthropic credentials (`ant auth login`, or `ANTHROPIC_API_KEY`). The model sits behind a one-method interface, and the tests drive the agent with a scripted one, so they never call the API.
+
 Load the machine data into SQLite, then query it:
 
 ```

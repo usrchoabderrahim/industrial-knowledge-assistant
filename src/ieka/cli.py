@@ -3,10 +3,14 @@
 import argparse
 import io
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from statistics import median
 
+from ieka.agent.agent import Agent, Search
+from ieka.agent.anthropic_provider import DEFAULT_MODEL, AnthropicProvider
+from ieka.contracts import Answer, LlmProvider, ProviderError
 from ieka.indexing.chunks import MAX_WORDS, OVERLAP_WORDS, chunk_document
 from ieka.indexing.embedders import DEFAULT_EMBEDDER, EMBEDDERS, make_embedder
 from ieka.indexing.store import DEFAULT_INDEX, build_chunks, read_chunks, write_chunks
@@ -163,21 +167,24 @@ def run_embed(args: argparse.Namespace) -> int:
     return 0
 
 
-def run_search(args: argparse.Namespace) -> int:
-    chunks = read_chunks(args.index)
-    bm25 = Bm25Index(chunks)
+@contextmanager
+def open_searcher(args: argparse.Namespace) -> Iterator[Search]:
+    """The search function for `--mode`, with the vector store open for as long as it is used."""
+    bm25 = Bm25Index(read_chunks(args.index))
     if args.mode == "bm25":
-        hits = bm25.search(args.query, args.k)
-    else:
-        if not args.store.is_dir():
-            raise FileNotFoundError(f"no vector store at {args.store}: run `ieka embed` first")
-        embedder = make_embedder(args.embedder)
-        with QdrantStore.on_disk(args.store, embedder.name, embedder.dimension) as store:
-            search = HybridSearch(bm25, store, embedder)
-            if args.mode == "vector":
-                hits = search.vector(args.query, args.k)
-            else:
-                hits = search.hybrid(args.query, args.k)
+        yield bm25.search
+        return
+    if not args.store.is_dir():
+        raise FileNotFoundError(f"no vector store at {args.store}: run `ieka embed` first")
+    embedder = make_embedder(args.embedder)
+    with QdrantStore.on_disk(args.store, embedder.name, embedder.dimension) as store:
+        search = HybridSearch(bm25, store, embedder)
+        yield search.vector if args.mode == "vector" else search.hybrid
+
+
+def run_search(args: argparse.Namespace) -> int:
+    with open_searcher(args) as search:
+        hits = search(args.query, args.k)
     for rank, hit in enumerate(hits, 1):
         chunk = hit.chunk
         place = pages_label(chunk.page_start, chunk.page_end)
@@ -187,6 +194,43 @@ def run_search(args: argparse.Namespace) -> int:
         preview = chunk.text if len(chunk.text) <= 110 else f"{chunk.text[:107]}..."
         print(f"    {preview}")
     print(f"{len(hits)} result{'' if len(hits) == 1 else 's'}")
+    return 0
+
+
+def make_provider(model: str) -> LlmProvider:
+    return AnthropicProvider(model)
+
+
+def print_answer(answer: Answer) -> None:
+    print(answer.text)
+    if answer.refusal:
+        print(f"\n(reason: {answer.refusal})")
+        return
+    print("\nSources")
+    for item in answer.evidence:
+        if item.chunk:
+            chunk = item.chunk
+            place = pages_label(chunk.page_start, chunk.page_end)
+            section = chunk.section or "(before the first section)"
+            print(f"[{item.label}] {chunk.document}, {place}, {section}")
+        elif item.result:
+            result = item.result
+            print(f"[{item.label}] SQL: {result.sql}")
+            print("     " + " | ".join(result.columns))
+            for row in result.rows[:10]:
+                print(
+                    "     " + " | ".join("NULL" if value is None else str(value) for value in row)
+                )
+            if len(result.rows) > 10 or result.truncated:
+                print(f"     ... {len(result.rows)} rows in all, the first 10 shown")
+
+
+def run_ask(args: argparse.Namespace) -> int:
+    provider = make_provider(args.model)
+    args.mode = args.retrieval
+    with open_searcher(args) as search:
+        answer = Agent(provider, search, args.db, top_k=args.k).ask(args.question)
+    print_answer(answer)
     return 0
 
 
@@ -308,6 +352,31 @@ def build_parser() -> argparse.ArgumentParser:
         help="model that embeds the question (default: %(default)s)",
     )
     search.set_defaults(handler=run_search)
+
+    ask = commands.add_parser(
+        "ask", help="answer a question from the documents and the machine data"
+    )
+    ask.add_argument("question", help='for example "What does NIST recommend for remote access?"')
+    ask.add_argument(
+        "--retrieval",
+        choices=["bm25", "vector", "hybrid"],
+        default="bm25",
+        help="how the documents are searched (default: %(default)s)",
+    )
+    ask.add_argument("--model", default=DEFAULT_MODEL, help="default: %(default)s")
+    ask.add_argument("-k", type=int, default=5, help="passages retrieved (default: %(default)s)")
+    ask.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="default: %(default)s")
+    ask.add_argument("--db", type=Path, default=DEFAULT_DB, help="default: %(default)s")
+    ask.add_argument(
+        "--store", type=Path, default=DEFAULT_STORE, help="vector store, default: %(default)s"
+    )
+    ask.add_argument(
+        "--embedder",
+        choices=sorted(EMBEDDERS),
+        default=DEFAULT_EMBEDDER,
+        help="model that embeds the question (default: %(default)s)",
+    )
+    ask.set_defaults(handler=run_ask)
     return parser
 
 
@@ -319,7 +388,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, ImportError, ProviderError) as error:
         print(f"ieka: error: {error}", file=sys.stderr)
         return 1
 

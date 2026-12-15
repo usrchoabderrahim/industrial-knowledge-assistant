@@ -13,6 +13,7 @@ dependencies = ["pypdf>=7.3,<8", "qdrant-client>=1.15,<2"]
 
 [project.optional-dependencies]
 embed = ["sentence-transformers>=3,<6"]
+llm = ["anthropic>=1,<2"]
 dev = ["pytest==8.4.2", "ruff==0.14.0"]
 
 [project.scripts]

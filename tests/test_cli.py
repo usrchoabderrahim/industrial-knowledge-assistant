@@ -387,3 +387,93 @@ def test_search_by_meaning_without_a_store_says_how_to_build_one(tmp_path, make_
 
     assert code == 1
     assert "ieka embed" in capsys.readouterr().err
+
+
+class CannedProvider:
+    """Routes to the documents, then answers citing the first passage."""
+
+    def __init__(self, answer_reply: str) -> None:
+        self.replies = ['{"documents": true, "sql": null}', answer_reply]
+
+    def complete(self, system, user):
+        return self.replies.pop(0)
+
+
+def test_ask_prints_the_answer_and_its_sources(tmp_path, make_pdf, capsys, monkeypatch):
+    index = build_index(tmp_path, make_pdf)
+    capsys.readouterr()
+    provider = CannedProvider('{"answer": "Valves seal tight.", "citations": ["D1"]}')
+    monkeypatch.setattr("ieka.cli.make_provider", lambda model: provider)
+
+    assert main(["ask", "valves seal", "--index", index, "-k", "1"]) == 0
+
+    assert capsys.readouterr().out.splitlines() == [
+        "Valves seal tight.",
+        "",
+        "Sources",
+        "[D1] doc.pdf, p. 2, VALVES",
+    ]
+
+
+def test_ask_prints_the_sql_that_ran(tmp_path, make_pdf, capsys, monkeypatch):
+    main(["load-machines", "--zip", str(write_ai4i_zip(tmp_path)), "--db", str(tmp_path / "m.db")])
+    sql = "SELECT type, machine_failure FROM readings ORDER BY udi"
+    replies = [f'{{"documents": false, "sql": "{sql}"}}', '{"answer": "Two.", "citations": ["S1"]}']
+
+    class Provider:
+        def complete(self, system, user):
+            return replies.pop(0)
+
+    monkeypatch.setattr("ieka.cli.make_provider", lambda model: Provider())
+    index = build_index(tmp_path, make_pdf)
+    capsys.readouterr()
+
+    assert main(["ask", "failures?", "--index", index, "--db", str(tmp_path / "m.db")]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:4] == ["Two.", "", "Sources", f"[S1] SQL: {sql}"]
+    assert lines[4:7] == ["     type | machine_failure", "     M | 0", "     L | 1"]
+
+
+def test_ask_says_when_there_is_not_enough_evidence(tmp_path, make_pdf, capsys, monkeypatch):
+    index = build_index(tmp_path, make_pdf)
+    capsys.readouterr()
+    provider = CannedProvider('{"answer": null, "citations": []}')
+    monkeypatch.setattr("ieka.cli.make_provider", lambda model: provider)
+
+    assert main(["ask", "valves", "--index", index]) == 0
+
+    assert capsys.readouterr().out.splitlines() == [
+        "Not enough evidence to answer this question.",
+        "",
+        "(reason: the model found that the evidence does not answer the question)",
+    ]
+
+
+def test_ask_reports_a_provider_failure_on_stderr(tmp_path, make_pdf, capsys, monkeypatch):
+    from ieka.contracts import ProviderError
+
+    class Failing:
+        def complete(self, system, user):
+            raise ProviderError("the model declined the request (category: cyber)")
+
+    monkeypatch.setattr("ieka.cli.make_provider", lambda model: Failing())
+    index = build_index(tmp_path, make_pdf)
+    capsys.readouterr()
+
+    assert main(["ask", "valves", "--index", index]) == 1
+
+    assert "category: cyber" in capsys.readouterr().err
+
+
+def test_ask_without_the_sdk_says_how_to_install_it(tmp_path, make_pdf, capsys, monkeypatch):
+    def missing(model):
+        raise ImportError('the Anthropic provider needs the SDK: pip install -e ".[llm]"')
+
+    monkeypatch.setattr("ieka.cli.make_provider", missing)
+    index = build_index(tmp_path, make_pdf)
+    capsys.readouterr()
+
+    assert main(["ask", "valves", "--index", index]) == 1
+
+    assert '".[llm]"' in capsys.readouterr().err
