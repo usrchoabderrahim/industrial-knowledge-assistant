@@ -8,7 +8,9 @@ from pathlib import Path
 from statistics import median
 
 from ieka.indexing.chunks import MAX_WORDS, OVERLAP_WORDS, chunk_document
+from ieka.indexing.embedders import DEFAULT_EMBEDDER, EMBEDDERS, make_embedder
 from ieka.indexing.store import DEFAULT_INDEX, build_chunks, read_chunks, write_chunks
+from ieka.indexing.vectors import DEFAULT_STORE, QdrantStore, sync_vectors
 from ieka.ingestion.discover import discover_files
 from ieka.ingestion.fetch import FetchError, fetch_source
 from ieka.ingestion.manifest import load_manifest
@@ -17,6 +19,7 @@ from ieka.ingestion.sections import choose_sections, find_sections
 from ieka.machine_data.load import load_ai4i
 from ieka.machine_data.sql_tool import MAX_ROWS, SqlError, run_query
 from ieka.retrieval.bm25 import Bm25Index
+from ieka.retrieval.hybrid import HybridSearch
 
 DEFAULT_DB = Path("data/machines.db")
 
@@ -148,13 +151,39 @@ def run_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_embed(args: argparse.Namespace) -> int:
+    chunks = read_chunks(args.index)
+    embedder = make_embedder(args.embedder)
+    with QdrantStore.on_disk(args.store, embedder.name, embedder.dimension) as store:
+        report = sync_vectors(chunks, embedder, store)
+    print(
+        f"{len(chunks)} chunks: {report.added} embedded, {report.kept} kept, "
+        f"{report.removed} removed ({embedder.name}, {embedder.dimension} dimensions)"
+    )
+    return 0
+
+
 def run_search(args: argparse.Namespace) -> int:
-    hits = Bm25Index(read_chunks(args.index)).search(args.query, args.k)
+    chunks = read_chunks(args.index)
+    bm25 = Bm25Index(chunks)
+    if args.mode == "bm25":
+        hits = bm25.search(args.query, args.k)
+    else:
+        if not args.store.is_dir():
+            raise FileNotFoundError(f"no vector store at {args.store}: run `ieka embed` first")
+        embedder = make_embedder(args.embedder)
+        with QdrantStore.on_disk(args.store, embedder.name, embedder.dimension) as store:
+            search = HybridSearch(bm25, store, embedder)
+            if args.mode == "vector":
+                hits = search.vector(args.query, args.k)
+            else:
+                hits = search.hybrid(args.query, args.k)
     for rank, hit in enumerate(hits, 1):
         chunk = hit.chunk
         place = pages_label(chunk.page_start, chunk.page_end)
         section = chunk.section or "(before the first section)"
-        print(f"{rank:>2}  {hit.score:.2f}  {chunk.document}  {place}  {section}")
+        score = f"{hit.score:.2f}" if args.mode == "bm25" else f"{hit.score:.4f}"
+        print(f"{rank:>2}  {score}  {chunk.document}  {place}  {section}")
         preview = chunk.text if len(chunk.text) <= 110 else f"{chunk.text[:107]}..."
         print(f"    {preview}")
     print(f"{len(hits)} result{'' if len(hits) == 1 else 's'}")
@@ -246,10 +275,38 @@ def build_parser() -> argparse.ArgumentParser:
     )
     index.set_defaults(handler=run_index)
 
+    embed = commands.add_parser("embed", help="give every chunk a vector, for search by meaning")
+    embed.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="default: %(default)s")
+    embed.add_argument(
+        "--store", type=Path, default=DEFAULT_STORE, help="vector store, default: %(default)s"
+    )
+    embed.add_argument(
+        "--embedder",
+        choices=sorted(EMBEDDERS),
+        default=DEFAULT_EMBEDDER,
+        help="model that makes the vectors (default: %(default)s)",
+    )
+    embed.set_defaults(handler=run_embed)
+
     search = commands.add_parser("search", help="find the chunks that match some keywords")
     search.add_argument("query", help='for example "remote access"')
     search.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="default: %(default)s")
     search.add_argument("-k", type=int, default=5, help="results shown (default: %(default)s)")
+    search.add_argument(
+        "--mode",
+        choices=["bm25", "vector", "hybrid"],
+        default="bm25",
+        help="keywords, meaning, or both fused by rank (default: %(default)s)",
+    )
+    search.add_argument(
+        "--store", type=Path, default=DEFAULT_STORE, help="vector store, default: %(default)s"
+    )
+    search.add_argument(
+        "--embedder",
+        choices=sorted(EMBEDDERS),
+        default=DEFAULT_EMBEDDER,
+        help="model that embeds the question (default: %(default)s)",
+    )
     search.set_defaults(handler=run_search)
     return parser
 

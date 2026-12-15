@@ -306,3 +306,84 @@ def test_search_k_limits_the_results(tmp_path, make_pdf, capsys):
     assert main(["search", "pumps", "-k", "1", "--index", index]) == 0
 
     assert capsys.readouterr().out.splitlines()[-1] == "1 result"
+
+
+def build_index(tmp_path, make_pdf):
+    make_pdf(
+        [
+            ["PUMPS", "Pumps move fluid through the plant."],
+            ["VALVES", "Valves stop fluid, seal tight."],
+        ]
+    )
+    index = str(tmp_path / "chunks.jsonl")
+    main(["index", str(tmp_path), "--out", index])
+    return index
+
+
+def test_embed_reports_what_it_embedded_then_what_it_kept(tmp_path, make_pdf, capsys):
+    index = build_index(tmp_path, make_pdf)
+    store = str(tmp_path / "qdrant")
+    capsys.readouterr()
+
+    assert main(["embed", "--embedder", "hash", "--index", index, "--store", store]) == 0
+    first = capsys.readouterr().out
+    assert main(["embed", "--embedder", "hash", "--index", index, "--store", store]) == 0
+    second = capsys.readouterr().out
+
+    assert first == "2 chunks: 2 embedded, 0 kept, 0 removed (hash-256, 256 dimensions)\n"
+    assert second == "2 chunks: 0 embedded, 2 kept, 0 removed (hash-256, 256 dimensions)\n"
+
+
+@pytest.mark.parametrize("mode", ["vector", "hybrid"])
+def test_search_by_vector_and_hybrid_find_the_chunk_with_page_and_section(
+    tmp_path, make_pdf, capsys, mode
+):
+    index = build_index(tmp_path, make_pdf)
+    store = str(tmp_path / "qdrant")
+    main(["embed", "--embedder", "hash", "--index", index, "--store", store])
+    capsys.readouterr()
+
+    code = main(
+        [
+            "search",
+            "valves seal",
+            "--mode",
+            mode,
+            "--embedder",
+            "hash",
+            "-k",
+            "1",
+            "--index",
+            index,
+            "--store",
+            store,
+        ]
+    )
+
+    lines = capsys.readouterr().out.splitlines()
+    assert code == 0
+    assert lines[0].split("  ")[2:] == ["doc.pdf", "p. 2", "VALVES"]
+    assert lines[-1] == "1 result"
+
+
+def test_search_by_meaning_without_a_store_says_how_to_build_one(tmp_path, make_pdf, capsys):
+    index = build_index(tmp_path, make_pdf)
+    capsys.readouterr()
+
+    code = main(
+        [
+            "search",
+            "pump",
+            "--mode",
+            "hybrid",
+            "--embedder",
+            "hash",
+            "--index",
+            index,
+            "--store",
+            str(tmp_path / "missing"),
+        ]
+    )
+
+    assert code == 1
+    assert "ieka embed" in capsys.readouterr().err

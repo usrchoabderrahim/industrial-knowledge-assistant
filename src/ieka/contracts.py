@@ -1,7 +1,9 @@
 """Types shared between modules. A type is added here when the first feature needs it."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 
 @dataclass(frozen=True)
@@ -88,3 +90,31 @@ class SearchHit:
 
     chunk: Chunk
     score: float
+
+
+class Embedder(Protocol):
+    """Turns text into vectors where texts with a similar meaning point the same way."""
+
+    name: str
+    """Identifies the model: vectors from two names are never compared or mixed."""
+    dimension: int
+
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]: ...
+
+    def embed_query(self, text: str) -> list[float]:
+        """A question is not phrased like a passage, and some models embed it differently."""
+        ...
+
+
+class VectorStore(Protocol):
+    """Holds one vector per chunk and finds the closest ones to a query vector."""
+
+    def ids(self) -> set[str]:
+        """The ids of the chunks that already have a vector."""
+        ...
+
+    def add(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None: ...
+
+    def remove(self, ids: set[str]) -> None: ...
+
+    def search(self, vector: Sequence[float], k: int) -> list[SearchHit]: ...
