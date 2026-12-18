@@ -25,7 +25,8 @@ Every answer cites the page, or the query, behind it. When the evidence is too t
    - faithfulness;
    - SQL correctness.
 
-   CI fails when a change makes these scores worse.
+   CI fails when a change makes retrieval or the machine data worse. The scores that need a
+   real model (citations, faithfulness) are run by hand, because they cost money.
 4. **No framework at the core.** Chunking, retrieval and the agent loop are written directly, so every step can be tested on its own.
 5. **Swappable providers.** The LLM sits behind one interface. A fake provider runs in tests and CI, so they never call a paid API. Embeddings come from an open model.
 
