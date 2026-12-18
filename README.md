@@ -192,6 +192,18 @@ ieka serve                      # http://127.0.0.1:8000, search mode bm25
 
 Interactive documentation is at `/docs`. The index is read once at start. Searching needs no model, so it works without any credentials; `/api/ask` then answers 502, or 503 if the SDK is not installed. There are no user accounts and each question costs money, so the server listens on this machine only, answers only requests addressed to `localhost` (add others with `--allow-host`) and sends no CORS headers. Put authentication in front of it before exposing it to a network.
 
+### The web page
+
+A React page shows the answer, the pages it cites and the SQL that ran; a citation in the text selects its source. Build it once and `ieka serve` serves it at the root:
+
+```
+cd web
+npm ci
+npm run build       # needs Node 22 or newer
+```
+
+While working on it, run `ieka serve` and `npm run dev` side by side: the development server forwards `/api` to port 8000. `npm test` runs the component tests with a stubbed server.
+
 ## Design
 
 - **Structure is kept.** Technical PDFs are parsed with their pages, numbered sections and tables, so a citation points to a page and a section, not just to a file.

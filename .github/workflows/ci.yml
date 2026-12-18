@@ -54,3 +54,19 @@ jobs:
       - run: ieka eval sql
       - run: ieka embed
       - run: ieka eval retrieval --mode bm25 --mode vector --mode hybrid --gate
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
