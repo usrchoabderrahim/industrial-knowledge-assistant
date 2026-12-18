@@ -160,7 +160,7 @@ def run_index(args: argparse.Namespace) -> int:
 def run_embed(args: argparse.Namespace) -> int:
     chunks = read_chunks(args.index)
     embedder = make_embedder(args.embedder)
-    with QdrantStore.on_disk(args.store, embedder.name, embedder.dimension) as store:
+    with QdrantStore.open(args.store, embedder.name, embedder.dimension) as store:
         report = sync_vectors(chunks, embedder, store)
     print(
         f"{len(chunks)} chunks: {report.added} embedded, {report.kept} kept, "
@@ -322,7 +322,9 @@ def add_serve_parser(commands: argparse._SubParsersAction) -> None:
 
 def add_search_files(command: argparse.ArgumentParser) -> None:
     command.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="default: %(default)s")
-    command.add_argument("--store", type=Path, default=DEFAULT_STORE, help="default: %(default)s")
+    command.add_argument(
+        "--store", type=str, default=str(DEFAULT_STORE), help="default: %(default)s"
+    )
     command.add_argument(
         "--embedder", choices=sorted(EMBEDDERS), default=DEFAULT_EMBEDDER, help="%(default)s"
     )
@@ -450,7 +452,10 @@ def build_parser() -> argparse.ArgumentParser:
     embed = commands.add_parser("embed", help="give every chunk a vector, for search by meaning")
     embed.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="default: %(default)s")
     embed.add_argument(
-        "--store", type=Path, default=DEFAULT_STORE, help="vector store, default: %(default)s"
+        "--store",
+        type=str,
+        default=str(DEFAULT_STORE),
+        help="folder or server URL, default: %(default)s",
     )
     embed.add_argument(
         "--embedder",
@@ -471,7 +476,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="keywords, meaning, or both fused by rank (default: %(default)s)",
     )
     search.add_argument(
-        "--store", type=Path, default=DEFAULT_STORE, help="vector store, default: %(default)s"
+        "--store",
+        type=str,
+        default=str(DEFAULT_STORE),
+        help="folder or server URL, default: %(default)s",
     )
     search.add_argument(
         "--embedder",
@@ -496,7 +504,10 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="default: %(default)s")
     ask.add_argument("--db", type=Path, default=DEFAULT_DB, help="default: %(default)s")
     ask.add_argument(
-        "--store", type=Path, default=DEFAULT_STORE, help="vector store, default: %(default)s"
+        "--store",
+        type=str,
+        default=str(DEFAULT_STORE),
+        help="folder or server URL, default: %(default)s",
     )
     ask.add_argument(
         "--embedder",

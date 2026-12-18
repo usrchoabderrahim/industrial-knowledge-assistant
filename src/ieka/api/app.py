@@ -29,7 +29,8 @@ LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]")
 class Settings:
     index: Path
     database: Path
-    store: Path
+    store: str | Path
+    """Folder of the vector store, or the URL of a Qdrant server."""
     embedder: str
     retrieval: str
     model: str

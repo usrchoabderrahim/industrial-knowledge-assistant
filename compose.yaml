@@ -1,0 +1,26 @@
+# docker compose up --build, then open http://localhost:8000
+services:
+  app:
+    build: .
+    ports:
+      # This machine only: there are no user accounts, and each question costs money.
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Passed through only if it is set in your shell or in .env. Search works without it.
+      - ANTHROPIC_API_KEY
+      - IEKA_RETRIEVAL=${IEKA_RETRIEVAL:-hybrid}
+      - IEKA_STORE=http://qdrant:6333
+    volumes:
+      - data:/app/data
+    depends_on:
+      - qdrant
+    restart: on-failure
+
+  qdrant:
+    image: qdrant/qdrant:v1.17.1
+    volumes:
+      - vectors:/qdrant/storage
+
+volumes:
+  data:
+  vectors:

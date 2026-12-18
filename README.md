@@ -12,6 +12,14 @@ Ask questions about industrial documents **and** machine data, and get answers t
 - *"Which failure type is most common on type-L machines, and at what tool wear?"* is answered from the sensor data, with the SQL that was run.
 - *"Machines with high torque fail more often. What do the handbooks say causes that?"* is answered from both, with the data result and the document citations.
 
+## Run it with Docker
+
+```
+docker compose up --build       # then open http://localhost:8000
+```
+
+The first start downloads the corpus and the embedding model and gives every chunk a vector, which takes a few minutes; later starts reuse them. It runs two containers: the assistant and a Qdrant server. For answers, set `ANTHROPIC_API_KEY` in your shell or in a `.env` file; without it, search still works. `IEKA_RETRIEVAL=bm25` skips the vectors. The port is published on this machine only.
+
 ## Quick start
 
 Requires Python 3.12 or newer.
@@ -127,7 +135,7 @@ $ ieka embed --embedder hash
 1407 chunks: 0 embedded, 1407 kept, 0 removed (hash-256, 256 dimensions)
 ```
 
-Qdrant runs as a library here, so there is no server to start. In that mode it saves every point to SQLite one by one, which makes the first `ieka embed` slow on a disk that is slow to sync (4 minutes for 1,407 chunks on the author's machine). A Qdrant server, which the Docker day adds, does not have that cost.
+Qdrant runs as a library here, so there is no server to start. In that mode it saves every point to SQLite one by one, which makes the first `ieka embed` slow on a disk that is slow to sync (4 minutes for 1,407 chunks on the author's machine). A Qdrant server does not have that cost: pass its URL with `--store http://host:6333`, as the Docker setup does.
 
 `--mode` is `bm25` (the default), `vector` or `hybrid`. Hybrid runs both searches and merges their rankings with Reciprocal Rank Fusion: a chunk scores `1 / (60 + rank)` in each list it appears in, and the scores add up. Only ranks are used, because a BM25 score (about 10) and a cosine similarity (about 0.8) cannot be compared. `--embedder hash` swaps the model for a stand-in that has no notion of meaning: it exists for tests and for trying the commands without the download. The scores of each mode are under [Measured](#measured).
 
