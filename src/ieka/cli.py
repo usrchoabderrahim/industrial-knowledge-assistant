@@ -11,6 +11,10 @@ from statistics import median
 from ieka.agent.agent import Agent, Search
 from ieka.agent.anthropic_provider import DEFAULT_MODEL, AnthropicProvider
 from ieka.contracts import Answer, LlmProvider, ProviderError
+from ieka.evals.answers import score_answers
+from ieka.evals.gate import DEFAULT_BASELINE, compare, read_baseline, write_baseline
+from ieka.evals.golden import DEFAULT_GOLDEN, load_golden
+from ieka.evals.retrieval import check_data, score_retrieval
 from ieka.indexing.chunks import MAX_WORDS, OVERLAP_WORDS, chunk_document
 from ieka.indexing.embedders import DEFAULT_EMBEDDER, EMBEDDERS, make_embedder
 from ieka.indexing.store import DEFAULT_INDEX, build_chunks, read_chunks, write_chunks
@@ -234,6 +238,96 @@ def run_ask(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_eval_retrieval(args: argparse.Namespace) -> int:
+    golden = load_golden(args.golden)
+    modes = list(dict.fromkeys(args.mode or ["bm25"]))
+    scores: dict[str, dict[str, float]] = {}
+    for mode in modes:
+        args_of_mode = argparse.Namespace(**{**vars(args), "mode": mode})
+        with open_searcher(args_of_mode) as search:
+            report = score_retrieval(golden.documents, search)
+        # The embedder is part of the name: scores of two models must never be compared.
+        name = mode if mode == "bm25" else f"{mode}-{args.embedder}"
+        scores[name] = report.metrics()
+        line = "  ".join(f"{metric} {value:.3f}" for metric, value in report.metrics().items())
+        print(f"{name:<12}  {line}")
+        if report.missed:
+            print(f"{'':<12}  missed: {', '.join(report.missed)}")
+    print(f"{len(golden.documents)} document questions")
+    if args.write_baseline:
+        write_baseline(args.baseline, scores, len(golden.documents))
+        print(f"baseline written to {args.baseline}")
+    elif args.gate:
+        problems = compare(read_baseline(args.baseline), scores, len(golden.documents))
+        for problem in problems:
+            print(f"ieka: gate: {problem}", file=sys.stderr)
+        if problems:
+            return 1
+        print("gate passed")
+    return 0
+
+
+def run_eval_sql(args: argparse.Namespace) -> int:
+    golden = load_golden(args.golden)
+    wrong = check_data(golden.data, args.db)
+    for identifier in wrong:
+        print(f"ieka: gate: wrong rows for {identifier}", file=sys.stderr)
+    print(f"{len(golden.data) - len(wrong)} of {len(golden.data)} data questions correct")
+    return 1 if wrong else 0
+
+
+def run_eval_answers(args: argparse.Namespace) -> int:
+    golden = load_golden(args.golden)
+    provider = make_provider(args.model)
+    args.mode = args.retrieval
+    with open_searcher(args) as search:
+        agent = Agent(provider, search, args.db, top_k=args.k)
+        report = score_answers(golden, agent, provider, lambda i: print(i, file=sys.stderr))
+    print(f"model {args.model}, retrieval {args.retrieval}")
+    for name, value in report.metrics().items():
+        print(f"{name:<18} {value:.3f}")
+    return 0
+
+
+def add_search_files(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--golden", type=Path, default=DEFAULT_GOLDEN, help="default: %(default)s")
+    command.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="default: %(default)s")
+    command.add_argument("--store", type=Path, default=DEFAULT_STORE, help="default: %(default)s")
+    command.add_argument(
+        "--embedder", choices=sorted(EMBEDDERS), default=DEFAULT_EMBEDDER, help="%(default)s"
+    )
+
+
+def add_eval_parser(commands: argparse._SubParsersAction) -> None:
+    evaluate = commands.add_parser("eval", help="score the assistant on the golden questions")
+    kinds = evaluate.add_subparsers(dest="kind", required=True)
+    modes = ["bm25", "vector", "hybrid"]
+
+    retrieval = kinds.add_parser("retrieval", help="does search find the right pages?")
+    add_search_files(retrieval)
+    retrieval.add_argument("--mode", action="append", choices=modes, help="repeatable")
+    retrieval.add_argument(
+        "--baseline", type=Path, default=DEFAULT_BASELINE, help="default: %(default)s"
+    )
+    action = retrieval.add_mutually_exclusive_group()
+    action.add_argument("--gate", action="store_true", help="fail if a score fell")
+    action.add_argument("--write-baseline", action="store_true", help="record these scores")
+    retrieval.set_defaults(handler=run_eval_retrieval)
+
+    sql = kinds.add_parser("sql", help="does the machine data still say the same?")
+    sql.add_argument("--golden", type=Path, default=DEFAULT_GOLDEN, help="default: %(default)s")
+    sql.add_argument("--db", type=Path, default=DEFAULT_DB, help="default: %(default)s")
+    sql.set_defaults(handler=run_eval_sql)
+
+    answers = kinds.add_parser("answers", help="score the answers (calls the model: costs money)")
+    add_search_files(answers)
+    answers.add_argument("--retrieval", choices=modes, default="hybrid", help="%(default)s")
+    answers.add_argument("--model", default=DEFAULT_MODEL, help="default: %(default)s")
+    answers.add_argument("-k", type=int, default=5, help="passages (default: %(default)s)")
+    answers.add_argument("--db", type=Path, default=DEFAULT_DB, help="default: %(default)s")
+    answers.set_defaults(handler=run_eval_answers)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ieka", description="Industrial Knowledge Assistant")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -377,6 +471,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="model that embeds the question (default: %(default)s)",
     )
     ask.set_defaults(handler=run_ask)
+
+    add_eval_parser(commands)
     return parser
 
 

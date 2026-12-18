@@ -1,0 +1,235 @@
+# The golden set. Questions were written from reading the pages, not from search results, and
+# `places` lists where the answer is: PDF pages as `ieka show --page` counts them.
+# Changing a question or a place changes the scores: rewrite evals/baseline.json with it.
+
+[[document]]
+id = "scada-hierarchy"
+question = "Why does an industrial control system gather data from many places into one supervisory point?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [29] }]
+
+[[document]]
+id = "bas"
+question = "Which building services are typically run by a building automation system?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [39] }]
+
+[[document]]
+id = "safety-systems"
+question = "What is the job of a safety system in a plant that controls hazardous physical processes?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [42, 43] }]
+
+[[document]]
+id = "iiot-networks"
+question = "How are edge devices connected to the rest of the stack in an industrial internet of things design?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [45] }]
+
+[[document]]
+id = "supply-chain"
+question = "Where do cybersecurity risks from purchased OT products and services come from?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [71, 72] }]
+
+[[document]]
+id = "strategy"
+question = "Why should an organization deliberately choose an OT cybersecurity strategy?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [84] }]
+
+[[document]]
+id = "remote-sites"
+question = "How should traffic between geographically distant OT sites be protected?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [98] }]
+
+[[document]]
+id = "personnel"
+question = "What should a personnel security program for OT staff cover?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [136, 137] }]
+
+[[document]]
+id = "remote-access"
+question = "What is recommended to stop unauthorized remote access to an OT network?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [139, 140] }]
+
+[[document]]
+id = "modems"
+question = "Should dial-up modems used for vendor support stay connected all the time?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [140, 141] }]
+
+[[document]]
+id = "patching"
+question = "Why is it risky to install a software patch on a control system without testing it first?"
+places = [{ document = "NIST.SP.800-82r3.pdf", pages = [141, 142] }]
+
+[[document]]
+id = "rtd"
+question = "Which physical property lets a resistance temperature detector measure temperature?"
+places = [{ document = "DOE-HDBK-1013-92-VOL1.pdf", pages = [19, 20] }]
+
+[[document]]
+id = "thermocouple"
+question = "How is a thermocouple built?"
+places = [{ document = "DOE-HDBK-1013-92-VOL1.pdf", pages = [23, 24] }]
+
+[[document]]
+id = "remote-level"
+question = "Why would a tank level be indicated remotely instead of read on site?"
+places = [{ document = "DOE-HDBK-1013-92-VOL1.pdf", pages = [79, 81] }]
+
+[[document]]
+id = "head-meter"
+question = "How does a restriction in a pipe make it possible to measure flow rate?"
+places = [{ document = "DOE-HDBK-1013-92-VOL1.pdf", pages = [91, 92] }]
+
+[[document]]
+id = "limit-switch"
+question = "What tells the control room that a valve has reached fully open or fully shut?"
+places = [{ document = "DOE-HDBK-1013-92-VOL1.pdf", pages = [123, 129] }]
+
+[[document]]
+id = "beta-particle"
+question = "How does a beta particle lose energy as it passes through matter?"
+places = [{ document = "DOE-HDBK-1013-92-VOL2.pdf", pages = [29] }]
+
+[[document]]
+id = "proportional-counter"
+question = "What advantage does gas amplification give a proportional counter over an ionization chamber?"
+places = [{ document = "DOE-HDBK-1013-92-VOL2.pdf", pages = [44, 45] }]
+
+[[document]]
+id = "gm-detector"
+question = "Why can a Geiger-Mueller detector not tell one kind of radiation from another?"
+places = [{ document = "DOE-HDBK-1013-92-VOL2.pdf", pages = [66, 67, 68] }]
+
+[[document]]
+id = "scintillation"
+question = "How does a scintillation counter turn radiation into light?"
+places = [{ document = "DOE-HDBK-1013-92-VOL2.pdf", pages = [69, 70] }]
+
+[[document]]
+id = "proportional-control"
+question = "In throttling control, what positions can the final control element take?"
+places = [{ document = "DOE-HDBK-1013-92-VOL2.pdf", pages = [130] }]
+
+[[document]]
+id = "integral-control"
+question = "What determines how fast the output of a reset controller changes?"
+places = [{ document = "DOE-HDBK-1013-92-VOL2.pdf", pages = [136, 137] }]
+
+[[document]]
+id = "rate-action"
+question = "What does adding derivative action to a proportional controller respond to?"
+places = [{ document = "DOE-HDBK-1013-92-VOL2.pdf", pages = [145, 146] }]
+
+[[document]]
+id = "diesel-cycles"
+question = "What are the two basic kinds of diesel engine cycle?"
+places = [{ document = "DOE-HDBK-1018-93-VOL1.pdf", pages = [41, 42] }]
+
+[[document]]
+id = "shell-and-tube"
+question = "Describe the most common construction of a heat exchanger."
+places = [{ document = "DOE-HDBK-1018-93-VOL1.pdf", pages = [70, 71] }]
+
+[[document]]
+id = "cavitation"
+question = "What causes vapor bubbles to form at the eye of a pump impeller?"
+places = [{ document = "DOE-HDBK-1018-93-VOL1.pdf", pages = [106] }]
+
+[[document]]
+id = "pd-pump"
+question = "How is a positive displacement pump different in principle from a centrifugal one?"
+places = [{ document = "DOE-HDBK-1018-93-VOL1.pdf", pages = [112, 113] }]
+
+[[document]]
+id = "hydraulic-oil"
+question = "Why is oil often chosen as the working fluid in a hydraulic system?"
+places = [{ document = "DOE-HDBK-1018-93-VOL2.pdf", pages = [92, 93] }]
+
+[[document]]
+id = "cooling-tower"
+question = "Why did cooling towers replace ponds and lakes for plant cooling?"
+places = [{ document = "DOE-HDBK-1018-93-VOL2.pdf", pages = [100, 101] }]
+
+[[document]]
+id = "demineralizer"
+question = "What is the purpose of passing plant water through ion exchange resins?"
+places = [{ document = "DOE-HDBK-1018-93-VOL2.pdf", pages = [106, 107] }]
+
+[[document]]
+id = "saturation"
+question = "What is meant by a saturated liquid and saturated steam?"
+places = [{ document = "DOE-HDBK-1018-93-VOL2.pdf", pages = [113] }]
+
+[[document]]
+id = "steam-trap"
+question = "What device removes condensate from a steam line without letting steam out?"
+places = [{ document = "DOE-HDBK-1018-93-VOL2.pdf", pages = [117, 118] }]
+
+[[data]]
+id = "failures-total"
+question = "How many readings ended in a machine failure?"
+sql = "SELECT SUM(machine_failure) FROM readings"
+expected = [[339]]
+
+[[data]]
+id = "failures-by-type"
+question = "How many failures did each machine type have?"
+sql = "SELECT type, SUM(machine_failure) FROM readings GROUP BY type"
+expected = [["H", 21], ["L", 235], ["M", 83]]
+
+[[data]]
+id = "readings-by-type"
+question = "How many readings are there for each machine type?"
+sql = "SELECT type, COUNT(*) FROM readings GROUP BY type"
+expected = [["H", 1003], ["L", 6000], ["M", 2997]]
+
+[[data]]
+id = "max-torque"
+question = "What is the highest torque ever recorded?"
+sql = "SELECT MAX(torque_nm) FROM readings"
+expected = [[76.6]]
+
+[[data]]
+id = "tool-wear-failures"
+question = "How many tool wear failures are there?"
+sql = "SELECT SUM(tool_wear_failure) FROM readings"
+expected = [[46]]
+
+[[data]]
+id = "overstrain-type-l"
+question = "How many overstrain failures happened on type L machines?"
+sql = "SELECT SUM(overstrain_failure) FROM readings WHERE type = 'L'"
+expected = [[87]]
+
+[[data]]
+id = "high-torque"
+question = "How many readings have a torque above 60 Nm?"
+sql = "SELECT COUNT(*) FROM readings WHERE torque_nm > 60"
+expected = [[236]]
+
+[[data]]
+id = "wear-at-failure"
+question = "What is the average tool wear, to one decimal, of the readings that failed?"
+sql = "SELECT ROUND(AVG(tool_wear_min), 1) FROM readings WHERE machine_failure = 1"
+expected = [[143.8]]
+
+[[unanswerable]]
+id = "world-cup"
+question = "Who won the 2022 football World Cup?"
+
+[[unanswerable]]
+id = "kubernetes"
+question = "How do I configure an ingress controller in Kubernetes?"
+
+[[unanswerable]]
+id = "steel-stress"
+question = "What is the allowable tensile stress of ASTM A36 structural steel?"
+
+[[unanswerable]]
+id = "failure-date"
+question = "On which date did the most recent machine failure happen?"
+
+[[unanswerable]]
+id = "vendor-price"
+question = "How much does a replacement centrifugal pump impeller cost?"
+
+[[unanswerable]]
+id = "gdpr"
+question = "What fines does the GDPR set for a data breach?"
