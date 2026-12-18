@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ieka"
-version = "0.1.0"
+version = "1.0.0"
 description = "Industrial Knowledge Assistant: answers from industrial documents and machine data, with citations."
 readme = "README.md"
 license = "MIT"

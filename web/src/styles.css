@@ -203,3 +203,7 @@ td {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.usage {
+  font-size: 0.85rem;
+  margin-top: 0.75rem;
+}

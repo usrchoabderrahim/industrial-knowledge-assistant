@@ -212,6 +212,20 @@ npm run build       # needs Node 22 or newer
 
 While working on it, run `ieka serve` and `npm run dev` side by side: the development server forwards `/api` to port 8000. `npm test` runs the component tests with a stubbed server.
 
+### What each answer took
+
+Every question asked with `ieka ask` or through the server adds one line to `data/traces.jsonl`: the question, the time of each step (route, fetch, answer), the tools used, the tokens and the cost at [list prices](src/ieka/ops/pricing.py). The answer and the passages are not stored. `ieka ask --trace` prints the line's figures with the answer, the web page shows them under it, and `ieka stats` adds them up:
+
+```
+$ ieka stats
+3 questions, 1 refused
+time: 2.10 s at the median, 3.40 s at p95
+tokens: 6200 in, 540 out
+cost: $0.0356
+```
+
+The figures above are an illustration of the format, not a measurement: the assistant has not been run against the real API yet.
+
 ## Design
 
 - **Structure is kept.** Technical PDFs are parsed with their pages, numbered sections and tables, so a citation points to a page and a section, not just to a file.

@@ -6,6 +6,7 @@ reaching it through DNS tricks, and it sends no CORS headers, so another site ca
 Do not expose it to a network without putting authentication in front of it.
 """
 
+import logging
 import threading
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
@@ -20,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from ieka.agent.agent import TOP_K, Agent
 from ieka.api.schemas import MAX_K, MAX_QUESTION, AskRequest, AskResponse, Health, Hit
 from ieka.contracts import LlmProvider, ProviderError, SearchHit
+from ieka.ops.trace import append_trace
 from ieka.retrieval.open import open_searcher
 
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]")
@@ -35,6 +37,8 @@ class Settings:
     retrieval: str
     model: str
     top_k: int = TOP_K
+    traces: Path | None = None
+    """File that gets one line per question. None records nothing."""
     web: Path | None = None
     """Folder of the built web page. Without it, only the API is served."""
     hosts: Sequence[str] = LOCAL_HOSTS
@@ -83,6 +87,11 @@ def create_app(settings: Settings, provider: LlmProvider | None) -> FastAPI:
             answer = agent.ask(body.question.strip())
         except ProviderError as error:
             raise HTTPException(502, str(error)) from error
+        if settings.traces is not None:
+            try:
+                append_trace(settings.traces, body.question.strip(), answer)
+            except OSError as error:
+                logging.getLogger(__name__).warning("the trace was not saved: %s", error)
         return AskResponse.of(answer)
 
     if settings.web is not None:

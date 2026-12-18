@@ -54,6 +54,16 @@ describe("App", () => {
     expect(screen.getByText("The query had more rows than are shown.")).toBeTruthy();
   });
 
+  it("shows what the answer took", async () => {
+    const usage = { seconds: 2.34, tools: [], input_tokens: 2000, output_tokens: 180 };
+    serve({ answer: "A.", refusal: null, sources: [], usage: { ...usage, cost_usd: 0.0116 } });
+    render(<App />);
+    type("x");
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+
+    expect(await screen.findByText("2.3 s, 2000 tokens in, 180 out, $0.0116.")).toBeTruthy();
+  });
+
   it("says why a question was refused", async () => {
     serve({ answer: "Not enough evidence.", refusal: "no evidence was found", sources: [] });
     render(<App />);

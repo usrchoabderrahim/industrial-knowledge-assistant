@@ -124,10 +124,46 @@ class ProviderError(Exception):
     """The language model could not be reached, or declined to answer."""
 
 
+@dataclass(frozen=True)
+class Completion:
+    """What a language model replied, and what the request used."""
+
+    text: str
+    model: str = ""
+    """The model that served the request, "" if the provider does not say."""
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
 class LlmProvider(Protocol):
     """One request to a language model: text in, text out. Swappable, and faked in tests."""
 
-    def complete(self, system: str, user: str) -> str: ...
+    def complete(self, system: str, user: str) -> Completion: ...
+
+
+@dataclass(frozen=True)
+class Step:
+    name: str
+    """"route", "fetch" or "answer"."""
+    seconds: float
+
+
+@dataclass(frozen=True)
+class Trace:
+    """What it took to produce one answer: where the time and the money went."""
+
+    steps: tuple[Step, ...]
+    tools: tuple[str, ...]
+    """"search" and "sql", as far as they were used."""
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float | None
+    """None when the model is not in the price table, so the cost is unknown, not zero."""
+    models: tuple[str, ...]
+
+    @property
+    def seconds(self) -> float:
+        return sum(step.seconds for step in self.steps)
 
 
 @dataclass(frozen=True)
@@ -147,3 +183,4 @@ class Answer:
     """Only the evidence the answer cites, and every one of them was really retrieved."""
     refusal: str | None
     """None for an answer. Otherwise why there is none: the text then says "not enough evidence"."""
+    trace: Trace | None = None

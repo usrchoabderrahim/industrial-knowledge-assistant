@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Answer, Passage, Query } from "./api";
+import type { Answer, Passage, Query, Usage } from "./api";
 
 export function pages({ page_start, page_end }: Passage): string {
   return page_start === page_end ? `page ${page_start}` : `pages ${page_start}–${page_end}`;
@@ -53,6 +53,16 @@ export function QueryTable({ query }: { query: Query }) {
   );
 }
 
+export function UsageLine({ usage }: { usage: Usage }) {
+  const cost = usage.cost_usd === null ? "cost unknown" : `$${usage.cost_usd.toFixed(4)}`;
+  return (
+    <p className="note usage">
+      {usage.seconds.toFixed(1)} s, {usage.input_tokens} tokens in, {usage.output_tokens} out,{" "}
+      {cost}.
+    </p>
+  );
+}
+
 export function AnswerView({ answer }: { answer: Answer }) {
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -61,6 +71,7 @@ export function AnswerView({ answer }: { answer: Answer }) {
       <section className="refusal">
         <h2>{answer.answer}</h2>
         <p>Reason: {answer.refusal}.</p>
+        {answer.usage && <UsageLine usage={answer.usage} />}
       </section>
     );
   }
@@ -74,6 +85,7 @@ export function AnswerView({ answer }: { answer: Answer }) {
     <div className="result">
       <section aria-label="Answer">
         <CitedText answer={answer} onPick={pick} />
+        {answer.usage && <UsageLine usage={answer.usage} />}
       </section>
       <section aria-label="Sources" className="sources">
         <h2>Sources</h2>

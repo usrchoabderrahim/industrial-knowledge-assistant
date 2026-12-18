@@ -19,6 +19,9 @@ data/raw/
 # Built from the corpus by `ieka load-machines`
 data/*.db
 
+# One line per question asked
+data/traces.jsonl
+
 # Built from the corpus by `ieka index`
 data/index/
 

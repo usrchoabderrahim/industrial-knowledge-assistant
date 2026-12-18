@@ -13,7 +13,7 @@ from ieka.agent.agent import (
     ground,
     parse_plan,
 )
-from ieka.contracts import Chunk, Evidence, SearchHit, SqlResult
+from ieka.contracts import Chunk, Completion, Evidence, SearchHit, SqlResult
 
 
 class ScriptedProvider:
@@ -23,9 +23,9 @@ class ScriptedProvider:
         self.replies = list(replies)
         self.requests: list[tuple[str, str]] = []
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str) -> Completion:
         self.requests.append((system, user))
-        return self.replies.pop(0)
+        return Completion(self.replies.pop(0), "claude-opus-5-5", 1000, 100)
 
 
 def reply(**fields) -> str:
@@ -285,7 +285,13 @@ def fake_client(response):
 def text_response(*texts: str, stop_reason: str = "end_turn", stop_details=None):
     blocks = [SimpleNamespace(type="thinking", text="hidden")] if texts else []
     blocks += [SimpleNamespace(type="text", text=text) for text in texts]
-    return SimpleNamespace(content=blocks, stop_reason=stop_reason, stop_details=stop_details)
+    return SimpleNamespace(
+        content=blocks,
+        stop_reason=stop_reason,
+        stop_details=stop_details,
+        model="claude-opus-5-5",
+        usage=SimpleNamespace(input_tokens=12, output_tokens=3),
+    )
 
 
 def test_the_provider_returns_the_text_blocks_and_skips_the_others():
@@ -293,7 +299,8 @@ def test_the_provider_returns_the_text_blocks_and_skips_the_others():
 
     client, messages = fake_client(text_response("Hello, ", "world"))
 
-    assert AnthropicProvider(client=client).complete("SYS", "USER") == "Hello, world"
+    completion = AnthropicProvider(client=client).complete("SYS", "USER")
+    assert completion == Completion("Hello, world", "claude-opus-5-5", 12, 3)
     [request] = messages.requests
     assert request["system"] == "SYS"
     assert request["messages"] == [{"role": "user", "content": "USER"}]
