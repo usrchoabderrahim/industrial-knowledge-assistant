@@ -3,12 +3,11 @@
 import argparse
 import io
 import sys
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from pathlib import Path
 from statistics import median
 
-from ieka.agent.agent import Agent, Search
+from ieka.agent.agent import Agent
 from ieka.agent.anthropic_provider import DEFAULT_MODEL, AnthropicProvider
 from ieka.contracts import Answer, LlmProvider, ProviderError
 from ieka.evals.answers import score_answers
@@ -26,8 +25,7 @@ from ieka.ingestion.pdf import read_outline, read_page, read_pages
 from ieka.ingestion.sections import choose_sections, find_sections
 from ieka.machine_data.load import load_ai4i
 from ieka.machine_data.sql_tool import MAX_ROWS, SqlError, run_query
-from ieka.retrieval.bm25 import Bm25Index
-from ieka.retrieval.hybrid import HybridSearch
+from ieka.retrieval.open import MODES, open_searcher
 
 DEFAULT_DB = Path("data/machines.db")
 
@@ -171,23 +169,8 @@ def run_embed(args: argparse.Namespace) -> int:
     return 0
 
 
-@contextmanager
-def open_searcher(args: argparse.Namespace) -> Iterator[Search]:
-    """The search function for `--mode`, with the vector store open for as long as it is used."""
-    bm25 = Bm25Index(read_chunks(args.index))
-    if args.mode == "bm25":
-        yield bm25.search
-        return
-    if not args.store.is_dir():
-        raise FileNotFoundError(f"no vector store at {args.store}: run `ieka embed` first")
-    embedder = make_embedder(args.embedder)
-    with QdrantStore.on_disk(args.store, embedder.name, embedder.dimension) as store:
-        search = HybridSearch(bm25, store, embedder)
-        yield search.vector if args.mode == "vector" else search.hybrid
-
-
 def run_search(args: argparse.Namespace) -> int:
-    with open_searcher(args) as search:
+    with open_searcher(args.index, args.mode, args.store, args.embedder) as search:
         hits = search(args.query, args.k)
     for rank, hit in enumerate(hits, 1):
         chunk = hit.chunk
@@ -231,8 +214,7 @@ def print_answer(answer: Answer) -> None:
 
 def run_ask(args: argparse.Namespace) -> int:
     provider = make_provider(args.model)
-    args.mode = args.retrieval
-    with open_searcher(args) as search:
+    with open_searcher(args.index, args.retrieval, args.store, args.embedder) as search:
         answer = Agent(provider, search, args.db, top_k=args.k).ask(args.question)
     print_answer(answer)
     return 0
@@ -243,8 +225,7 @@ def run_eval_retrieval(args: argparse.Namespace) -> int:
     modes = list(dict.fromkeys(args.mode or ["bm25"]))
     scores: dict[str, dict[str, float]] = {}
     for mode in modes:
-        args_of_mode = argparse.Namespace(**{**vars(args), "mode": mode})
-        with open_searcher(args_of_mode) as search:
+        with open_searcher(args.index, mode, args.store, args.embedder) as search:
             report = score_retrieval(golden.documents, search)
         # The embedder is part of the name: scores of two models must never be compared.
         name = mode if mode == "bm25" else f"{mode}-{args.embedder}"
@@ -279,8 +260,7 @@ def run_eval_sql(args: argparse.Namespace) -> int:
 def run_eval_answers(args: argparse.Namespace) -> int:
     golden = load_golden(args.golden)
     provider = make_provider(args.model)
-    args.mode = args.retrieval
-    with open_searcher(args) as search:
+    with open_searcher(args.index, args.retrieval, args.store, args.embedder) as search:
         agent = Agent(provider, search, args.db, top_k=args.k)
         report = score_answers(golden, agent, provider, lambda i: print(i, file=sys.stderr))
     print(f"model {args.model}, retrieval {args.retrieval}")
@@ -289,8 +269,58 @@ def run_eval_answers(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_serve(args: argparse.Namespace) -> int:
+    try:
+        import uvicorn
+
+        from ieka.api.app import LOCAL_HOSTS, Settings, create_app
+    except ImportError as error:
+        raise ImportError('the server needs FastAPI: pip install -e ".[api]"') from error
+    # Checked here so a missing file is one line on stderr, not a server traceback.
+    with open_searcher(args.index, args.retrieval, args.store, args.embedder):
+        pass
+    try:
+        provider: LlmProvider | None = make_provider(args.model)
+    except ImportError as error:
+        print(f"ieka: no language model, /api/ask is off: {error}", file=sys.stderr)
+        provider = None
+    web = args.web if args.web.is_dir() else None
+    settings = Settings(
+        index=args.index,
+        database=args.db,
+        store=args.store,
+        embedder=args.embedder,
+        retrieval=args.retrieval,
+        model=args.model,
+        web=web,
+        hosts=(*LOCAL_HOSTS, *args.allow_host),
+    )
+    uvicorn.run(create_app(settings, provider), host=args.host, port=args.port)
+    return 0
+
+
+def add_serve_parser(commands: argparse._SubParsersAction) -> None:
+    serve = commands.add_parser("serve", help="answer over HTTP, with the web page")
+    add_search_files(serve)
+    serve.add_argument("--host", default="127.0.0.1", help="default: %(default)s")
+    serve.add_argument("--port", type=int, default=8000, help="default: %(default)s")
+    serve.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="another host name the server answers to, repeatable",
+    )
+    serve.add_argument("--retrieval", choices=list(MODES), default="bm25", help="%(default)s")
+    serve.add_argument("--model", default=DEFAULT_MODEL, help="default: %(default)s")
+    serve.add_argument("--db", type=Path, default=DEFAULT_DB, help="default: %(default)s")
+    serve.add_argument(
+        "--web", type=Path, default=Path("web/dist"), help="built web page, default: %(default)s"
+    )
+    serve.set_defaults(handler=run_serve)
+
+
 def add_search_files(command: argparse.ArgumentParser) -> None:
-    command.add_argument("--golden", type=Path, default=DEFAULT_GOLDEN, help="default: %(default)s")
     command.add_argument("--index", type=Path, default=DEFAULT_INDEX, help="default: %(default)s")
     command.add_argument("--store", type=Path, default=DEFAULT_STORE, help="default: %(default)s")
     command.add_argument(
@@ -301,10 +331,13 @@ def add_search_files(command: argparse.ArgumentParser) -> None:
 def add_eval_parser(commands: argparse._SubParsersAction) -> None:
     evaluate = commands.add_parser("eval", help="score the assistant on the golden questions")
     kinds = evaluate.add_subparsers(dest="kind", required=True)
-    modes = ["bm25", "vector", "hybrid"]
+    modes = list(MODES)
 
     retrieval = kinds.add_parser("retrieval", help="does search find the right pages?")
     add_search_files(retrieval)
+    retrieval.add_argument(
+        "--golden", type=Path, default=DEFAULT_GOLDEN, help="default: %(default)s"
+    )
     retrieval.add_argument("--mode", action="append", choices=modes, help="repeatable")
     retrieval.add_argument(
         "--baseline", type=Path, default=DEFAULT_BASELINE, help="default: %(default)s"
@@ -321,6 +354,7 @@ def add_eval_parser(commands: argparse._SubParsersAction) -> None:
 
     answers = kinds.add_parser("answers", help="score the answers (calls the model: costs money)")
     add_search_files(answers)
+    answers.add_argument("--golden", type=Path, default=DEFAULT_GOLDEN, help="default: %(default)s")
     answers.add_argument("--retrieval", choices=modes, default="hybrid", help="%(default)s")
     answers.add_argument("--model", default=DEFAULT_MODEL, help="default: %(default)s")
     answers.add_argument("-k", type=int, default=5, help="passages (default: %(default)s)")
@@ -473,6 +507,7 @@ def build_parser() -> argparse.ArgumentParser:
     ask.set_defaults(handler=run_ask)
 
     add_eval_parser(commands)
+    add_serve_parser(commands)
     return parser
 
 
