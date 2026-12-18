@@ -17,7 +17,7 @@ services:
     restart: on-failure
 
   qdrant:
-    image: qdrant/qdrant:v1.17.1
+    image: qdrant/qdrant:v1.20.4
     volumes:
       - vectors:/qdrant/storage
 
