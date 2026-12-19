@@ -177,6 +177,21 @@ ieka: refused: not authorized
 
 The table `readings` has one row per reading of the AI4I 2020 dataset, with typed columns named after their units (`torque_nm`, `tool_wear_min`) and the five failure modes spelled out (`tool_wear_failure`, `heat_dissipation_failure`, `power_failure`, `overstrain_failure`, `random_failure`). `ieka sql` only reads, and four separate safeguards enforce it: the file is opened read-only, the connection is set to `query_only`, an authorizer allows nothing but reading tables and calling functions, and a call runs a single statement. At most 200 rows are returned (`--max-rows`), and a query is stopped after 2 seconds.
 
+Serve it over HTTP:
+
+```
+pip install -e ".[api,llm]"
+ieka serve                      # http://127.0.0.1:8000, search mode bm25
+```
+
+| Request | Returns |
+|---|---|
+| `GET /api/health` | the search mode and the model |
+| `GET /api/search?q=remote+access&k=3` | passages with their document, pages and section |
+| `POST /api/ask` with `{"question": "..."}` | the answer, or the reason it was refused, and the sources it cites |
+
+Interactive documentation is at `/docs`. The index is read once at start. Searching needs no model, so it works without any credentials; `/api/ask` then answers 502, or 503 if the SDK is not installed. There are no user accounts and each question costs money, so the server listens on this machine only, answers only requests addressed to `localhost` (add others with `--allow-host`) and sends no CORS headers. Put authentication in front of it before exposing it to a network.
+
 ## Design
 
 - **Structure is kept.** Technical PDFs are parsed with their pages, numbered sections and tables, so a citation points to a page and a section, not just to a file.
