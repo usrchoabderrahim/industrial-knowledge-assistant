@@ -1,7 +1,10 @@
+from pathlib import Path
+
 import pytest
+from qdrant_client import QdrantClient
 
 from ieka.contracts import Chunk
-from ieka.indexing.vectors import QdrantStore, sync_vectors
+from ieka.indexing.vectors import QdrantStore, is_server, sync_vectors
 
 
 class CountingEmbedder:
@@ -141,3 +144,30 @@ def test_sync_works_in_batches(store):
 
     assert report.added == 7
     assert len(store.ids()) == 7
+
+
+@pytest.mark.parametrize(
+    ("location", "server"),
+    [
+        ("http://qdrant:6333", True),
+        ("https://example.org", True),
+        ("data/index/qdrant", False),
+        (Path("http-notes"), False),
+    ],
+)
+def test_a_url_is_a_server_and_anything_else_a_folder(location, server):
+    assert is_server(location) is server
+
+
+def test_open_uses_the_url_for_a_server_and_a_folder_otherwise(tmp_path, monkeypatch):
+    opened = []
+
+    def client(**kwargs):
+        opened.append(kwargs)
+        return QdrantClient(":memory:")
+
+    monkeypatch.setattr("ieka.indexing.vectors.QdrantClient", client)
+    QdrantStore.open("http://qdrant:6333", "hash-4", 4).close()
+    QdrantStore.open(tmp_path / "v", "hash-4", 4).close()
+
+    assert opened == [{"url": "http://qdrant:6333"}, {"path": str(tmp_path / "v")}]

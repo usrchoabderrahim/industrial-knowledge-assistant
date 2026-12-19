@@ -1,7 +1,7 @@
 """The vector index: Qdrant, with one point per chunk, and the sync that keeps it up to date.
 
 Qdrant runs here as a library, in a folder (or in memory for the tests): no server to start.
-The same client talks to a Qdrant server by URL, which is what the Docker day will use.
+The same client talks to a Qdrant server when the store is a URL, which is what Docker does.
 """
 
 import uuid
@@ -16,6 +16,10 @@ from ieka.contracts import Chunk, Embedder, SearchHit, VectorStore
 
 DEFAULT_STORE = Path("data/index/qdrant")
 BATCH_SIZE = 64
+
+
+def is_server(location: str | Path) -> bool:
+    return str(location).startswith(("http://", "https://"))
 
 
 def point_id(chunk_id: str) -> str:
@@ -55,6 +59,13 @@ class QdrantStore:
     @classmethod
     def on_disk(cls, path: Path, embedder_name: str, dimension: int) -> "QdrantStore":
         return cls(QdrantClient(path=str(path)), embedder_name, dimension)
+
+    @classmethod
+    def open(cls, location: str | Path, embedder_name: str, dimension: int) -> "QdrantStore":
+        """`location` is the URL of a Qdrant server, or a folder."""
+        if is_server(location):
+            return cls(QdrantClient(url=str(location)), embedder_name, dimension)
+        return cls.on_disk(Path(location), embedder_name, dimension)
 
     def __enter__(self) -> "QdrantStore":
         return self

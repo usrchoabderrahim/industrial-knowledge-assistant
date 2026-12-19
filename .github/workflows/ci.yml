@@ -70,3 +70,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  # Builds the image and starts both containers as a user would, then calls them.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait --wait-timeout 900
+      - run: curl --fail --silent http://localhost:8000/api/health
+      - name: the page is served
+        run: curl --fail --silent http://localhost:8000/ | grep "Industrial Knowledge Assistant"
+      - name: hybrid search finds passages
+        run: curl --fail --silent "http://localhost:8000/api/search?q=remote+access&k=3" | grep NIST
+      - if: always()
+        run: docker compose logs
