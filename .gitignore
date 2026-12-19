@@ -27,3 +27,7 @@ data/index/
 .idea/
 .DS_Store
 Thumbs.db
+
+# The web page: installed packages and the built files
+web/node_modules/
+web/dist/

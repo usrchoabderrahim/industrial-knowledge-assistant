@@ -1,0 +1,205 @@
+/* Colours of industrial safety signs: blue for information, yellow only for a refusal. */
+:root {
+  --ink: #16222e;
+  --muted: #526170;
+  --page: #eef1f3;
+  --sheet: #ffffff;
+  --rule: #c3ccd4;
+  --blue: #0a5a9c;
+  --yellow: #f4b400;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+  line-height: 1.55;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  margin: 0;
+}
+h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.75rem;
+}
+.masthead {
+  border-left: 0.5rem solid var(--blue);
+  padding-left: 1rem;
+  margin-bottom: 2rem;
+}
+.masthead p {
+  color: var(--muted);
+  max-width: 34rem;
+  margin: 0.4rem 0 0;
+}
+label {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 0.4rem;
+}
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  color: inherit;
+  background: var(--sheet);
+  border: 1px solid var(--muted);
+  border-radius: 2px;
+  padding: 0.75rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0.75rem 0 1.5rem;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.actions button {
+  background: var(--blue);
+  border: 1px solid var(--blue);
+  color: #fff;
+  font-weight: 600;
+  padding: 0.55rem 1.4rem;
+}
+.actions button.secondary {
+  background: transparent;
+  color: var(--blue);
+}
+.actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+.examples {
+  list-style: none;
+  padding: 0;
+}
+.examples button {
+  background: none;
+  border: 0;
+  padding: 0.35rem 0;
+  color: var(--blue);
+  text-align: left;
+  text-decoration: underline;
+}
+.result {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 2rem;
+  align-items: start;
+}
+.answer-text {
+  font-size: 1.2rem;
+  margin: 0;
+  max-width: 36rem;
+  white-space: pre-wrap;
+}
+.cite,
+.tag {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.8rem;
+  border: 1px solid var(--blue);
+  border-radius: 2px;
+  padding: 0 0.35rem;
+}
+.cite {
+  color: var(--blue);
+  background: var(--sheet);
+  vertical-align: 0.15em;
+}
+.tag {
+  background: var(--blue);
+  color: #fff;
+  align-self: flex-start;
+}
+/* Each source is laid out like the title block of a drawing: what it is, then its content. */
+.source {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  margin-bottom: 0.75rem;
+}
+.source.picked {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.source header {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.source header span:not(.tag) {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.source p,
+.source details,
+.source .table-scroll,
+.source .sql {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+}
+.source details p {
+  padding: 0.5rem 0 0;
+}
+summary {
+  cursor: pointer;
+  color: var(--blue);
+}
+.sql {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  background: var(--page);
+}
+.table-scroll {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  text-align: left;
+  padding: 0.2rem 1rem 0.2rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.note {
+  color: var(--muted);
+}
+.refusal {
+  background: var(--sheet);
+  border-left: 0.5rem solid var(--yellow);
+  padding: 1rem 1.25rem;
+}
+.refusal p {
+  margin: 0;
+}
+.error {
+  border-left: 0.5rem solid #b3261e;
+  background: var(--sheet);
+  padding: 0.75rem 1rem;
+}
+@media (max-width: 48rem) {
+  .result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
