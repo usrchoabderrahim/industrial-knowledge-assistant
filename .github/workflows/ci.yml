@@ -26,3 +26,31 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+
+  # The golden questions, on the real corpus and the real embedding model. No language model is
+  # called, so this costs nothing and gives the same scores on every run.
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: corpus-${{ hashFiles('data/manifest.toml') }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-bge-small-en-v1.5
+      # The CPU build of torch: the default wheel brings gigabytes of CUDA.
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e ".[embed]"
+      - run: ieka fetch
+      - run: ieka index
+      - run: ieka load-machines
+      - run: ieka eval sql
+      - run: ieka embed
+      - run: ieka eval retrieval --mode bm25 --mode vector --mode hybrid --gate

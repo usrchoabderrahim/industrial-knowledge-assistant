@@ -129,7 +129,7 @@ $ ieka embed --embedder hash
 
 Qdrant runs as a library here, so there is no server to start. In that mode it saves every point to SQLite one by one, which makes the first `ieka embed` slow on a disk that is slow to sync (4 minutes for 1,407 chunks on the author's machine). A Qdrant server, which the Docker day adds, does not have that cost.
 
-`--mode` is `bm25` (the default), `vector` or `hybrid`. Hybrid runs both searches and merges their rankings with Reciprocal Rank Fusion: a chunk scores `1 / (60 + rank)` in each list it appears in, and the scores add up. Only ranks are used, because a BM25 score (about 10) and a cosine similarity (about 0.8) cannot be compared. `--embedder hash` swaps the model for a stand-in that has no notion of meaning: it exists for tests and for trying the commands without the download. The BGE adapter has not been run on the corpus yet, so the measured quality of vector and hybrid search comes with the evals of F10.
+`--mode` is `bm25` (the default), `vector` or `hybrid`. Hybrid runs both searches and merges their rankings with Reciprocal Rank Fusion: a chunk scores `1 / (60 + rank)` in each list it appears in, and the scores add up. Only ranks are used, because a BM25 score (about 10) and a cosine similarity (about 0.8) cannot be compared. `--embedder hash` swaps the model for a stand-in that has no notion of meaning: it exists for tests and for trying the commands without the download. The scores of each mode are under [Measured](#measured).
 
 Ask a question. The agent decides whether to search the documents, query the machine data, or both, and answers with its evidence:
 
@@ -181,11 +181,32 @@ The table `readings` has one row per reading of the AI4I 2020 dataset, with type
 
 - **Structure is kept.** Technical PDFs are parsed with their pages, numbered sections and tables, so a citation points to a page and a section, not just to a file.
 - **Two kinds of evidence.** An agent sends each question to document retrieval, to a read-only SQL tool over the sensor data, or to both.
-- **Measured, not claimed.** A golden question set scores retrieval recall@k, citation accuracy, faithfulness and SQL correctness, and CI fails when a change makes those scores worse.
+- **Measured, not claimed.** A golden question set scores retrieval and the machine data in CI, and can score a real model's citations, refusals and faithfulness.
 - **No framework at the core.** Chunking, retrieval and the agent loop are written directly, so every step can be tested on its own.
 - **Swappable providers.** The LLM sits behind one interface, and a fake provider runs in tests and CI so they never call a paid API. Embeddings come from an open model.
 
 The architecture and the responsibility of each module are described in [docs/design.md](docs/design.md).
+
+## Measured
+
+[evals/golden.toml](evals/golden.toml) holds 32 document questions with the pages that answer them, 8 data questions with their SQL and rows, and 6 questions the corpus cannot answer. The document questions were written from reading the pages, not from search results. CI runs the search scores on every pull request and fails when one falls below [evals/baseline.json](evals/baseline.json).
+
+| Search | hit@1 | hit@5 | hit@10 | MRR |
+|---|---|---|---|---|
+| keywords (BM25) | 0.656 | 0.906 | 0.938 | 0.767 |
+| meaning (BGE small) | 0.813 | 0.906 | 0.969 | 0.854 |
+| both, fused by rank | 0.688 | 0.938 | 0.969 | 0.789 |
+
+hit@k is the share of questions with a right page in the first k passages. Read it with its limits:
+
+- Fusion has the best hit@5, which is what the agent reads, but only by one question in 32, and it ranks the right page first much less often than meaning alone. With this golden set, "hybrid is better" is not established.
+- 32 questions written by one reader make a smoke alarm, not a benchmark.
+- Nothing here measures the answers. `ieka eval answers` scores citation accuracy, refusals, faithfulness and SQL correctness with a real model; it costs money and has not been run, so no figure is claimed for any of them.
+
+```
+ieka eval retrieval --mode bm25 --mode vector --mode hybrid --gate
+ieka eval sql
+```
 
 ## Stack
 
