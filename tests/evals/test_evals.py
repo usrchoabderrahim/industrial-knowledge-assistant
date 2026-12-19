@@ -4,7 +4,7 @@ import pytest
 
 from ieka.agent.agent import Agent
 from ieka.cli import main
-from ieka.contracts import Chunk, SearchHit
+from ieka.contracts import Chunk, Completion, SearchHit
 from ieka.evals.answers import score_answers
 from ieka.evals.gate import compare, read_baseline, write_baseline
 from ieka.evals.golden import DocumentQuestion, Place, load_golden
@@ -116,8 +116,8 @@ class Replies:
     def __init__(self, *replies: str) -> None:
         self.replies = list(replies)
 
-    def complete(self, system: str, user: str) -> str:
-        return self.replies.pop(0)
+    def complete(self, system: str, user: str) -> Completion:
+        return Completion(self.replies.pop(0))
 
 
 def test_answer_scores_count_citations_refusals_and_the_judge(tmp_path):

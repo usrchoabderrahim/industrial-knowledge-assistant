@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from ieka.api.app import Settings, create_app
 from ieka.cli import main
-from ieka.contracts import Chunk, ProviderError
+from ieka.contracts import Chunk, Completion, ProviderError
 from ieka.indexing.store import write_chunks
 
 CHUNKS = [
@@ -23,7 +23,7 @@ class Model:
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
-        return reply
+        return Completion(reply, "claude-opus-5-5", 1000, 100)
 
 
 @pytest.fixture
@@ -149,3 +149,19 @@ def test_the_built_page_is_served_at_the_root(settings, tmp_path):
 def test_serve_without_an_index_fails_cleanly(tmp_path, capsys):
     assert main(["serve", "--index", str(tmp_path / "none.jsonl")]) == 1
     assert "ieka index" in capsys.readouterr().err
+
+
+def test_ask_reports_its_usage_and_records_a_trace(settings, tmp_path):
+    from dataclasses import replace
+
+    model = Model('{"documents": true, "sql": null}', '{"answer": "A", "citations": ["D1"]}')
+    traced = replace(settings, traces=tmp_path / "traces.jsonl")
+    with client(traced, model) as api:
+        usage = api.post("/api/ask", json={"question": "remote access?"}).json()["usage"]
+
+    assert (usage["input_tokens"], usage["output_tokens"], usage["tools"]) == (
+        2000,
+        200,
+        ["search"],
+    )
+    assert "remote access?" in (tmp_path / "traces.jsonl").read_text(encoding="utf-8")

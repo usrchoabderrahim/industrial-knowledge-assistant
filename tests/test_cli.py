@@ -5,6 +5,12 @@ import zipfile
 import pytest
 
 from ieka.cli import human_size, main
+from ieka.contracts import Completion
+
+
+@pytest.fixture(autouse=True)
+def traces_stay_out_of_the_repository(tmp_path, monkeypatch):
+    monkeypatch.setattr("ieka.cli.DEFAULT_TRACES", tmp_path / "traces.jsonl")
 
 
 def test_discover_lists_files_and_count(tmp_path, capsys):
@@ -396,7 +402,7 @@ class CannedProvider:
         self.replies = ['{"documents": true, "sql": null}', answer_reply]
 
     def complete(self, system, user):
-        return self.replies.pop(0)
+        return Completion(self.replies.pop(0), "claude-opus-5-5", 1000, 100)
 
 
 def test_ask_prints_the_answer_and_its_sources(tmp_path, make_pdf, capsys, monkeypatch):
@@ -422,7 +428,7 @@ def test_ask_prints_the_sql_that_ran(tmp_path, make_pdf, capsys, monkeypatch):
 
     class Provider:
         def complete(self, system, user):
-            return replies.pop(0)
+            return Completion(replies.pop(0))
 
     monkeypatch.setattr("ieka.cli.make_provider", lambda model: Provider())
     index = build_index(tmp_path, make_pdf)
@@ -477,3 +483,15 @@ def test_ask_without_the_sdk_says_how_to_install_it(tmp_path, make_pdf, capsys, 
     assert main(["ask", "valves", "--index", index]) == 1
 
     assert '".[llm]"' in capsys.readouterr().err
+
+
+def test_ask_records_a_trace_and_prints_it_on_request(tmp_path, make_pdf, capsys, monkeypatch):
+    index = build_index(tmp_path, make_pdf)
+    provider = CannedProvider('{"answer": "Valves seal tight.", "citations": ["D1"]}')
+    monkeypatch.setattr("ieka.cli.make_provider", lambda model: provider)
+    capsys.readouterr()
+
+    assert main(["ask", "valves seal", "--index", index, "--trace"]) == 0
+
+    assert "2000 tokens in, 200 out; $0.0120" in capsys.readouterr().out
+    assert "valves seal" in (tmp_path / "traces.jsonl").read_text(encoding="utf-8")

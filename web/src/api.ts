@@ -21,10 +21,19 @@ export interface Source {
   query: Query | null;
 }
 
+export interface Usage {
+  seconds: number;
+  tools: string[];
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number | null;
+}
+
 export interface Answer {
   answer: string;
   refusal: string | null;
   sources: Source[];
+  usage?: Usage | null;
 }
 
 export interface Hit {

@@ -35,7 +35,7 @@ class AnswerReport:
 
 def judge(provider: LlmProvider, question: str, answer: Answer) -> bool:
     prompt = f"Question: {question}\n\nAnswer: {answer.text}\n\n{render(list(answer.evidence))}"
-    verdict = extract_json(provider.complete(JUDGE_SYSTEM, prompt))
+    verdict = extract_json(provider.complete(JUDGE_SYSTEM, prompt).text)
     return bool(verdict) and verdict.get("supported") is True
 
 

@@ -18,13 +18,15 @@ only counts if it points at retrieved evidence, and the router never reads docum
 
 import json
 import re
+import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from ieka.contracts import Answer, Evidence, LlmProvider, SearchHit
+from ieka.contracts import Answer, Completion, Evidence, LlmProvider, SearchHit, Step, Trace
 from ieka.machine_data.load import SCHEMA
 from ieka.machine_data.sql_tool import SqlError, run_query
+from ieka.ops.pricing import cost_usd
 
 Search = Callable[[str, int], list[SearchHit]]
 
@@ -162,8 +164,9 @@ class Agent:
         self.database = database
         self.top_k = top_k
 
-    def route(self, question: str) -> Plan:
-        return parse_plan(self.provider.complete(ROUTE_SYSTEM, question))
+    def route(self, question: str) -> tuple[Plan, Completion]:
+        completion = self.provider.complete(ROUTE_SYSTEM, question)
+        return parse_plan(completion.text), completion
 
     def fetch(self, question: str, plan: Plan) -> tuple[list[Evidence], list[str]]:
         evidence: list[Evidence] = []
@@ -181,10 +184,34 @@ class Agent:
         return evidence, problems
 
     def ask(self, question: str) -> Answer:
-        plan = self.route(question)
+        clock = time.perf_counter
+        started = clock()
+        plan, completion = self.route(question)
+        completions = [completion]
+        steps = [Step("route", clock() - started)]
+
+        started = clock()
         evidence, problems = self.fetch(question, plan)
+        steps.append(Step("fetch", clock() - started))
+
         if len(evidence) < MIN_EVIDENCE:
             reason = "no evidence was found"
-            return refuse("; ".join([reason, *problems]) if problems else reason)
-        prompt = f"Question: {question}\n\n{render(evidence)}"
-        return ground(self.provider.complete(ANSWER_SYSTEM, prompt), evidence)
+            answer = refuse("; ".join([reason, *problems]) if problems else reason)
+        else:
+            started = clock()
+            prompt = f"Question: {question}\n\n{render(evidence)}"
+            completion = self.provider.complete(ANSWER_SYSTEM, prompt)
+            completions.append(completion)
+            answer = ground(completion.text, evidence)
+            steps.append(Step("answer", clock() - started))
+
+        tools = (("search",) if plan.documents else ()) + (("sql",) if plan.sql else ())
+        trace = Trace(
+            steps=tuple(steps),
+            tools=tools,
+            input_tokens=sum(c.input_tokens for c in completions),
+            output_tokens=sum(c.output_tokens for c in completions),
+            cost_usd=cost_usd(completions),
+            models=tuple(dict.fromkeys(c.model for c in completions if c.model)),
+        )
+        return replace(answer, trace=trace)

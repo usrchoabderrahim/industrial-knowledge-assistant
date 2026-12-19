@@ -25,6 +25,7 @@ from ieka.ingestion.pdf import read_outline, read_page, read_pages
 from ieka.ingestion.sections import choose_sections, find_sections
 from ieka.machine_data.load import load_ai4i
 from ieka.machine_data.sql_tool import MAX_ROWS, SqlError, run_query
+from ieka.ops.trace import DEFAULT_TRACES, append_trace, read_stats
 from ieka.retrieval.open import MODES, open_searcher
 
 DEFAULT_DB = Path("data/machines.db")
@@ -188,6 +189,24 @@ def make_provider(model: str) -> LlmProvider:
     return AnthropicProvider(model)
 
 
+def trace_line(answer: Answer) -> str:
+    trace = answer.trace
+    assert trace is not None
+    cost = "cost unknown" if trace.cost_usd is None else f"${trace.cost_usd:.4f}"
+    steps = ", ".join(f"{step.name} {step.seconds:.2f} s" for step in trace.steps)
+    return f"{steps}; {trace.input_tokens} tokens in, {trace.output_tokens} out; {cost}"
+
+
+def run_stats(args: argparse.Namespace) -> int:
+    stats = read_stats(args.traces)
+    print(f"{stats.questions} questions, {stats.refusals} refused")
+    print(f"time: {stats.p50_seconds:.2f} s at the median, {stats.p95_seconds:.2f} s at p95")
+    print(f"tokens: {stats.input_tokens} in, {stats.output_tokens} out")
+    unpriced = f" ({stats.unpriced} questions have no known price)" if stats.unpriced else ""
+    print(f"cost: ${stats.cost_usd:.4f}{unpriced}")
+    return 0
+
+
 def print_answer(answer: Answer) -> None:
     print(answer.text)
     if answer.refusal:
@@ -217,6 +236,12 @@ def run_ask(args: argparse.Namespace) -> int:
     with open_searcher(args.index, args.retrieval, args.store, args.embedder) as search:
         answer = Agent(provider, search, args.db, top_k=args.k).ask(args.question)
     print_answer(answer)
+    if args.trace:
+        print(f"\n{trace_line(answer)}")
+    try:
+        append_trace(args.traces, args.question, answer)
+    except OSError as error:
+        print(f"ieka: warning: the trace was not saved: {error}", file=sys.stderr)
     return 0
 
 
@@ -292,6 +317,7 @@ def run_serve(args: argparse.Namespace) -> int:
         embedder=args.embedder,
         retrieval=args.retrieval,
         model=args.model,
+        traces=args.traces,
         web=web,
         hosts=(*LOCAL_HOSTS, *args.allow_host),
     )
@@ -314,6 +340,7 @@ def add_serve_parser(commands: argparse._SubParsersAction) -> None:
     serve.add_argument("--retrieval", choices=list(MODES), default="bm25", help="%(default)s")
     serve.add_argument("--model", default=DEFAULT_MODEL, help="default: %(default)s")
     serve.add_argument("--db", type=Path, default=DEFAULT_DB, help="default: %(default)s")
+    serve.add_argument("--traces", type=Path, default=DEFAULT_TRACES, help="default: %(default)s")
     serve.add_argument(
         "--web", type=Path, default=Path("web/dist"), help="built web page, default: %(default)s"
     )
@@ -515,7 +542,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_EMBEDDER,
         help="model that embeds the question (default: %(default)s)",
     )
+    ask.add_argument("--trace", action="store_true", help="also print time, tokens and cost")
+    ask.add_argument("--traces", type=Path, default=DEFAULT_TRACES, help="default: %(default)s")
     ask.set_defaults(handler=run_ask)
+
+    stats = commands.add_parser("stats", help="total time, tokens and cost of the questions asked")
+    stats.add_argument("--traces", type=Path, default=DEFAULT_TRACES, help="default: %(default)s")
+    stats.set_defaults(handler=run_stats)
 
     add_eval_parser(commands)
     add_serve_parser(commands)

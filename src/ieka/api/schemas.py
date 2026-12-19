@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, Field
 
-from ieka.contracts import Answer, Chunk, Evidence, SearchHit
+from ieka.contracts import Answer, Chunk, Evidence, SearchHit, Trace
 
 MAX_QUESTION = 2000
 """Characters. A question is a sentence or two; a long one only makes the model call dearer."""
@@ -61,10 +61,29 @@ class Source(BaseModel):
         return cls(label=item.label, query=query)
 
 
+class Usage(BaseModel):
+    seconds: float
+    tools: list[str]
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float | None
+
+    @classmethod
+    def of(cls, trace: Trace) -> "Usage":
+        return cls(
+            seconds=trace.seconds,
+            tools=list(trace.tools),
+            input_tokens=trace.input_tokens,
+            output_tokens=trace.output_tokens,
+            cost_usd=trace.cost_usd,
+        )
+
+
 class AskResponse(BaseModel):
     answer: str
     refusal: str | None
     sources: list[Source]
+    usage: Usage | None
 
     @classmethod
     def of(cls, answer: Answer) -> "AskResponse":
@@ -72,6 +91,7 @@ class AskResponse(BaseModel):
             answer=answer.text,
             refusal=answer.refusal,
             sources=[Source.of(item) for item in answer.evidence],
+            usage=Usage.of(answer.trace) if answer.trace else None,
         )
 
 

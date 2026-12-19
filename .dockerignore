@@ -6,4 +6,5 @@ web/dist
 data/raw
 data/index
 data/*.db
+data/traces.jsonl
 .env

@@ -35,6 +35,7 @@ Every answer cites the page, or the query, behind it. When the evidence is too t
 - Python 3.12 and FastAPI.
 - Qdrant for vectors, and BM25 for keywords.
 - SQLite for the machine data, with Postgres later.
+- React for the web page; Docker and a Qdrant server to run it.
 - sentence-transformers for embeddings.
 - Anthropic Claude as the default LLM.
 
@@ -50,7 +51,7 @@ Every answer cites the page, or the query, behind it. When the evidence is too t
 | `agent` | Routes the question, calls the tools, writes a cited answer, and refuses when the evidence is too thin. | `retrieval`, `machine-data` |
 | `evals` | The golden set, the scores and the CI gate. | `agent` |
 | `api-ui` | FastAPI endpoints, and a web UI that shows the answer, its citations and the SQL that ran. | `agent` |
-| `ops` | Docker, CI, a live demo, and a trace for each answer (latency, tokens, cost, tools used). | `api-ui` |
+| `ops` | Docker, CI, and a trace for each answer (latency, tokens, cost, tools used). A live demo is not part of 1.0.0. | `api-ui` |
 
 ```
 contracts ─┬─> ingestion ─> indexing ─> retrieval ─┐
@@ -60,7 +61,7 @@ contracts ─┬─> ingestion ─> indexing ─> retrieval ─┐
 
 ## Roadmap
 
-Each feature is one pull request with its own tests. The first nine:
+Each feature is one pull request with its own tests.
 
 | # | Feature | Visible result |
 |---|---|---|
@@ -73,6 +74,11 @@ Each feature is one pull request with its own tests. The first nine:
 | F7 | BM25 keyword search | `ieka search "remote access"` shows the top chunks, with page and section |
 | F8 | Embeddings, a vector index and hybrid search | `ieka embed`, then `ieka search "remote access" --mode hybrid` fuses keywords and meaning |
 | F9 | The agent: routing, cited answers, refusal | `ieka ask "..."` prints an answer with its sources, or says "not enough evidence" |
+| F10 | Golden questions and a CI gate | `ieka eval retrieval --gate` fails when a score falls |
+| F11 | The HTTP API | `ieka serve`, then `POST /api/ask` |
+| F12 | The web page | the answer, its pages and the SQL that ran |
+| F13 | Docker | `docker compose up --build` starts the assistant and Qdrant |
+| F14 | Traces and version 1.0.0 | `ieka stats` totals time, tokens and cost |
 
 ## Corpus
 

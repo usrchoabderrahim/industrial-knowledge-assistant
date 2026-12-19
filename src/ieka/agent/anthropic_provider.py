@@ -1,6 +1,6 @@
 """The Anthropic adapter behind `contracts.LlmProvider`. The only code that knows the SDK."""
 
-from ieka.contracts import ProviderError
+from ieka.contracts import Completion, ProviderError
 
 DEFAULT_MODEL = "claude-opus-5-5"
 MAX_TOKENS = 4096
@@ -26,7 +26,7 @@ class AnthropicProvider:
             self.errors = (anthropic.AnthropicError, TypeError)
         self.client = client
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str) -> Completion:
         request = {
             "model": self.model,
             "max_tokens": MAX_TOKENS,
@@ -48,4 +48,10 @@ class AnthropicProvider:
             details = getattr(response, "stop_details", None)
             category = getattr(details, "category", None) or "unspecified"
             raise ProviderError(f"the model declined the request (category: {category})")
-        return "".join(block.text for block in response.content if block.type == "text")
+        return Completion(
+            text="".join(block.text for block in response.content if block.type == "text"),
+            # The model that answered: with a fallback it is not the one that was asked.
+            model=response.model,
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
+        )
